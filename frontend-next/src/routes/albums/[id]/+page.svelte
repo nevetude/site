@@ -16,13 +16,14 @@
 	import CreditsEditor from '#lib/features/edit/credits-editor.svelte';
 	import DescriptionEditor from '#lib/features/edit/description-editor.svelte';
 	import EditBar from '#lib/features/edit/edit-bar.svelte';
+	import AppearsOn from '#lib/features/album/appears-on.svelte';
 	import OtherVersions from '#lib/features/album/other-versions.svelte';
 	import ReleaseCard from '#lib/features/album/release-card.svelte';
 	import TracklistCard from '#lib/features/album/tracklist-card.svelte';
 	import Videos from '#lib/features/album/videos.svelte';
-	import { artistTint, coverHint, coverList, coverTint } from '#lib/utils/albums.js';
+	import { artistPalette, coverHint, coverList, coverTint } from '#lib/utils/albums.js';
 	import TechnicalBlock from '#lib/components/technical-block.svelte';
-	import ReleaseNeighbors from '#lib/features/album/release-neighbors.svelte';
+	import NeighborsLine from '#lib/components/neighbors-line.svelte';
 	import Breadcrumbs from '#lib/components/breadcrumbs.svelte';
 	import Collapse from '#lib/components/collapse.svelte';
 	import type { PageProps } from './$types';
@@ -41,8 +42,12 @@
 	const tint = $derived(coverTint(album, true));
 	// The tracklist and the signs of the clips: the plain grey of a panel with some of the colour of the cover in it.
 	const hint = $derived(coverHint(album));
-	// The names of the artists of the album, wherever they are on the page (`.artist` in `app.css`).
-	const artistColor = $derived(artistTint(album));
+	// The names of the artists of the album, wherever they are on the page: a colour per place among the main artists.
+	const palette = $derived(artistPalette(album, album.artists.length));
+	const artistStyle = $derived(
+		palette.map((color, i) => (color ? `--artist-color-${i + 1}:${color};` : '')).join('') +
+			(palette[0] ? `--artist-color:${palette[0]}` : '')
+	);
 
 	// The edit mode: the pencil makes a draft of the album, Save sends what differs from it, and the page is read again.
 	let draft = $state<AlbumDraft | null>(null);
@@ -80,10 +85,16 @@
 
 <svelte:head><title>{album.base_name} · Music</title></svelte:head>
 
-<div style:--artist-color={artistColor}>
+<div style={artistStyle}>
 	<Breadcrumbs {trail}>
 		{#snippet end()}
-			<ReleaseNeighbors neighbors={data.neighbors} title={album.base_name} off={draft !== null} />
+			<NeighborsLine
+				left={data.neighbors.next}
+				right={data.neighbors.previous}
+				label="Releases of the artist"
+				route="/albums/[id]"
+				off={draft !== null}
+			/>
 		{/snippet}
 	</Breadcrumbs>
 	<EditBar
@@ -123,12 +134,13 @@
 						class="grid grid-cols-[minmax(0,1fr)] gap-y-3 pb-6 min-[1000px]:h-full min-[1200px]:grid-cols-[minmax(0,1fr)_400px] min-[1200px]:grid-rows-[auto_auto_1fr] min-[1200px]:gap-x-8 min-[1200px]:gap-y-0 min-[1200px]:pb-0"
 					>
 						<AlbumInfo {album} bind:draft />
-						<AlbumScore />
+						<AlbumScore class="min-[1200px]:mb-[12.8px]" />
 						<Descriptors bind:open={tagsOpen} bind:full={tagsFull} bind:box={tagsBox} />
 					</div>
 				</div>
 				<div class="relative z-10 order-3 space-y-6 min-[1000px]:order-none">
 					<TracklistCard {album} tracks={data.tracks} tint={hint} bind:draft />
+					{#if album.appears_on.length}<AppearsOn albums={album.appears_on} />{/if}
 					{#if album.related.length}<OtherVersions related={album.related} />{/if}
 					<Lists />
 					{#if playing}<Reviews />{/if}

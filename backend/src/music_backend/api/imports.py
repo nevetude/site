@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from music_backend.api.deps import EditorDep, SessionDep
 from music_backend.api.schemas import Page
-from music_backend.enums import ArtistType, ImportKind, JobStatus
+from music_backend.enums import ArtistType, ImportKind, ImportMode, JobStatus
 from music_backend.groups import Group, GroupMember, load_group, merged, save_group
 from music_backend.imports.runner import ENTITY_MODEL, NodeState, Progress
 from music_backend.models import Album, Artist, ArtistView, ImportJob, ImportRequest, Song
@@ -76,6 +76,7 @@ class ImportJobOut(BaseModel):
     genius_id: int
     subject_name: str | None
     albums_limit: int | None
+    mode: ImportMode
     status: JobStatus
     progress_done: int
     progress_total: int | None
@@ -148,6 +149,8 @@ class ImportCreate(BaseModel):
     kind: ImportKind
     genius_id: int
     albums_limit: int | None = None  # discography only; empty = all albums
+    # How much to import: everything the walk finds, or only the artist's own albums and singles.
+    mode: ImportMode = ImportMode.FULL
     # The list of people the user settled on for a group (discography or artist): saved to the file of the group,
     # and the import brings all of them.
     group: GroupIn | None = None
@@ -222,7 +225,7 @@ async def create_import(
             lambda: save_group(directory, merged(load_group(directory, body.genius_id), group))
         )
     job = await request.app.state.imports.submit(
-        session, body.kind, body.genius_id, user.id, body.albums_limit
+        session, body.kind, body.genius_id, user.id, body.albums_limit, body.mode
     )
     return await _out(request, session, job)
 

@@ -351,21 +351,17 @@ def _read(path: Path) -> str | None:
         return None
 
 
-# One text for every song that has no file of its own: for looking at a page with a text in it.
-DEMO_LYRICS = "demo.txt"
-
-
 @router.get("/{song_id}/lyrics")
 async def get_song_lyrics(
     song_id: int, request: Request, session: SessionDep, _: UserDep
 ) -> LyricsOut | None:
-    """The text of the song from `<lyrics_dir>/<genius id>.txt`, else `demo.txt`; null when there is neither."""
+    """The text of the song from `<lyrics_dir>/<genius id>.txt`, written at import or put by hand; null when
+    there is none: an instrumental, a page without text, a song not imported in full yet."""
     song = await get_or_404(session, SongView, song_id)
-    own = [] if song.genius_id is None else [f"{song.genius_id}.txt"]
-    for name in [*own, DEMO_LYRICS]:
-        text = await asyncio.to_thread(_read, request.app.state.settings.lyrics_dir / name)
-        if text is not None:
-            return LyricsOut(
-                stanzas=[StanzaOut(title=s.title, lines=s.lines) for s in parse_lyrics(text)]
-            )
-    return None
+    if song.genius_id is None:
+        return None
+    path = request.app.state.settings.lyrics_dir / f"{song.genius_id}.txt"
+    text = await asyncio.to_thread(_read, path)
+    if text is None:
+        return None
+    return LyricsOut(stanzas=[StanzaOut(title=s.title, lines=s.lines) for s in parse_lyrics(text)])

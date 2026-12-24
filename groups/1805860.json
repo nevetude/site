@@ -4,32 +4,44 @@
   "members": [
     {
       "genius_id": 83959,
-      "name": "Bladee"
+      "name": "Bladee",
+      "start": null,
+      "end": null,
+      "has_left": false,
+      "roles": [
+        "artist"
+      ]
     },
     {
       "genius_id": 152872,
-      "name": "Ecco2k"
+      "name": "Ecco2k",
+      "start": null,
+      "end": null,
+      "has_left": false,
+      "roles": [
+        "artist"
+      ]
     },
     {
       "genius_id": 139312,
-      "name": "Thaiboy Digital"
+      "name": "Thaiboy Digital",
+      "start": null,
+      "end": null,
+      "has_left": false,
+      "roles": [
+        "artist"
+      ]
     },
     {
       "genius_id": 60277,
-      "name": "Whitearmor"
-    },
-    {
-      "genius_id": 48326,
-      "name": "Yung Lean"
-    },
-    {
-      "genius_id": 60504,
-      "name": "Yung Sherman"
-    },
-    {
-      "genius_id": 94499,
-      "name": "Gud"
+      "name": "Whitearmor",
+      "start": null,
+      "end": null,
+      "has_left": false,
+      "roles": [
+        "artist"
+      ]
     }
   ],
-  "discographies": true
+  "discographies": false
 }

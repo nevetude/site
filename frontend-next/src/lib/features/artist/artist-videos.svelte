@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { snapshot } from '$app/navigation';
 	import X from '@lucide/svelte/icons/x';
+	import { untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { api, type ArtistVideo } from '#lib/api/client.js';
 	import ListSection from '#lib/components/list-section.svelte';
@@ -34,8 +36,30 @@
 		return data;
 	});
 
+	let lastQuery = '';
+
+	snapshot({
+		id: untrack(() => `artist:${artistId}:videos`),
+		capture: () => ({
+			sort,
+			order,
+			query: JSON.stringify([artistId, sort, order]),
+			list: list.capture()
+		}),
+		restore: (saved) => {
+			sort = saved.sort;
+			order = saved.order;
+			if (!saved.list.loading) {
+				lastQuery = saved.query;
+				list.restore(saved.list);
+			}
+		}
+	});
+
 	$effect(() => {
-		void [sort, order];
+		const query = JSON.stringify([artistId, sort, order]);
+		if (query === lastQuery) return;
+		lastQuery = query;
 		void list.reload();
 	});
 

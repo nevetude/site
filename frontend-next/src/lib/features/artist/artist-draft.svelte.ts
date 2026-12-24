@@ -4,6 +4,7 @@ import {
 	type ArtistAlbum,
 	type ArtistDetail,
 	type ArtistPatch,
+	type ArtistRole,
 	type MemberIn,
 	type NicknameIn,
 	type NicknameScope,
@@ -11,6 +12,7 @@ import {
 	type SeriesIn
 } from '#lib/api/client.js';
 import type { NewCover } from '#lib/features/edit/cover-editor.svelte';
+import { byPriority } from '#lib/features/artist/roles.js';
 import { DATE_HINT, PatchBuilder } from '#lib/features/edit/patch.js';
 import { apiError } from '#lib/utils/api-error.js';
 import { isInvalidDate, parsePartialDate, writePartialDate } from '#lib/utils/partial-date.js';
@@ -42,6 +44,7 @@ export type DraftMember = {
 	start: DraftBoundary;
 	end: DraftBoundary;
 	hasLeft: boolean;
+	roles: ArtistRole[];
 };
 
 const boundaryOf = (
@@ -128,7 +131,8 @@ export class ArtistDraft {
 			cover: m.artist.cover_url,
 			start: boundaryOf(m.start, m.starts_on, m.starts_precision),
 			end: boundaryOf(m.end, m.ends_on, m.ends_precision),
-			hasLeft: m.has_left
+			hasLeft: m.has_left,
+			roles: byPriority(m.roles)
 		}));
 		this.aliases = [...artist.aliases];
 		this.series = artist.series.map((s) => ({
@@ -231,7 +235,8 @@ export class ArtistDraft {
 			member_id: m.id,
 			start: boundaryIn(m.start),
 			end: boundaryIn(m.end),
-			has_left: m.hasLeft
+			has_left: m.hasLeft,
+			roles: byPriority(m.roles)
 		}));
 	}
 

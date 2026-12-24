@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { invalidateAll } from '$app/navigation';
+	import { invalidateAll, snapshot } from '$app/navigation';
 	import { api } from '#lib/api/client.js';
 	import { ArtistDraft } from '#lib/features/artist/artist-draft.svelte.js';
 	import DescriptionEditor from '#lib/features/edit/description-editor.svelte';
@@ -7,10 +7,13 @@
 	import NamesEditor from '#lib/features/artist/names-editor.svelte';
 	import MembersEditor from '#lib/features/artist/members-editor.svelte';
 	import AlbumGrid from '#lib/features/artist/album-grid.svelte';
+	import AlbumScore from '#lib/features/album/album-score.svelte';
+	import LatestRelease from '#lib/features/artist/latest-release.svelte';
 	import ArtistGenres from '#lib/features/artist/artist-genres.svelte';
 	import ArtistInfo from '#lib/features/artist/artist-info.svelte';
 	import ArtistPortrait from '#lib/features/artist/artist-portrait.svelte';
 	import ArtistVideos from '#lib/features/artist/artist-videos.svelte';
+	import Collaborators from '#lib/features/artist/collaborators.svelte';
 	import Description from '#lib/components/description.svelte';
 	import TechnicalBlock from '#lib/components/technical-block.svelte';
 	import RelatedArtists from '#lib/features/artist/related-artists.svelte';
@@ -25,15 +28,49 @@
 	let { data }: PageProps = $props();
 	const artist = $derived(data.artist);
 
-	// From 1000px the popular tracks and the column of the groups and the description stand side by side, and the
-	// column must not end lower than the tracks: the description is as high as is left under the groups.
+	// Back navigation restores the place on the page. The lists fill in after the first drawing, so the page grows;
+	// the saved point is put back once it is reached, and a scroll by the reader ends the waiting.
+	snapshot({
+		id: 'artist-scroll',
+		capture: () => window.scrollY,
+		restore: (y) => {
+			if (!y) return;
+			let frames = 0;
+			let stopped = false;
+			const stop = () => (stopped = true);
+			const done = () => {
+				removeEventListener('wheel', stop, { capture: true });
+				removeEventListener('touchstart', stop, { capture: true });
+			};
+			addEventListener('wheel', stop, { capture: true, once: true, passive: true });
+			addEventListener('touchstart', stop, { capture: true, once: true, passive: true });
+			const step = () => {
+				if (stopped) return done();
+				window.scrollTo(0, y);
+				if (window.scrollY >= y - 1 || ++frames > 300) return done();
+				requestAnimationFrame(step);
+			};
+			requestAnimationFrame(step);
+		}
+	});
+
+	// From 1000px the popular tracks and the column of the description stand side by side, and the description
+	// must not end lower than the tracks. From 1200px the groups, the members, the newest release and the links
+	// stand to the right of the description: when they are taller than the tracks, the description grows to their
+	// height instead.
 	let width = $state(0);
 	let tracksHeight = $state(0);
-	let groupsHeight = $state(0);
-	const GAP = 32; // the space-y-8 between the blocks of the column
+	let membersHeight = $state(0); // the groups and the members beside the description
+	let linksHeight = $state(0); // the links and the newest release under them
+	const GAP = 14; // the space-y-4 between the blocks of the column
+	const OFFSET = 17.5; // the mt-5 of the column: the header above it ends 17.5px higher than the tracks start
 	const descriptionHeight = $derived(
 		width >= 1000 && tracksHeight
-			? Math.max(160, tracksHeight - (artist.groups.length ? groupsHeight + GAP : 0))
+			? Math.max(
+					160,
+					tracksHeight - OFFSET,
+					width >= 1200 ? membersHeight + linksHeight + GAP : 0
+				)
 			: undefined
 	);
 
@@ -89,8 +126,8 @@
 				/>
 			</div>
 			<div class="order-1 min-[1000px]:order-none min-[1000px]:self-stretch">
-				<!-- The same panel as on the page of an album, as wide as there: the right column stays for the genres. It is as
-				     high as the row, so its lower edge is where the popular tracks begin. -->
+				<!-- The same panel as on the page of an album, as wide as there: the right column holds the rating
+				     and the genres, one under the other. -->
 				<div
 					class="grid grid-cols-[minmax(0,1fr)] gap-y-3 min-[1000px]:h-full min-[1200px]:grid-cols-[minmax(0,1fr)_400px] min-[1200px]:gap-x-8"
 				>
@@ -98,7 +135,8 @@
 						<ArtistInfo {artist} bind:draft />
 					</div>
 					{#if !draft}
-						<div class="min-w-0 min-[1200px]:self-start">
+						<div class="flex min-w-0 flex-col gap-4">
+							<AlbumScore class="h-40" />
 							<ArtistGenres genres={artist.genres} />
 						</div>
 					{/if}
@@ -121,19 +159,11 @@
 				{/if}
 			</div>
 			<div
-				class="order-4 grid grid-cols-[minmax(0,1fr)] items-start gap-y-8 min-[1000px]:order-none min-[1200px]:grid-cols-[minmax(0,1fr)_400px] min-[1200px]:gap-x-8"
+				class="order-4 grid grid-cols-[minmax(0,1fr)] items-start gap-y-4 min-[1000px]:order-none min-[1000px]:mt-5 min-[1200px]:grid-cols-[minmax(0,1fr)_400px] min-[1200px]:gap-x-8"
 			>
-				<!-- A group shows its members first, in the place of the description, and the description under them. -->
-				<div class="min-w-0 space-y-8">
-					{#if !draft && artist.groups.length}
-						<div use:watchHeight={(h) => (groupsHeight = h)}>
-							<RelatedArtists title="Member of" artists={artist.groups} />
-						</div>
-					{/if}
-					{#if !draft}<RelatedArtists title="Members" artists={artist.members} />{/if}
-					{#if draft && (draft.artistType === 'group' || draft.members.length)}
-						<MembersEditor bind:draft artistId={artist.id} />
-					{/if}
+				<!-- The description on the left, as high as the tracks beside it; the groups, the members, the links
+				     and the newest release stand to its right, the release on the same lower edge as the description. -->
+				<div class="min-w-0">
 					{#if draft}
 						<DescriptionEditor
 							bind:value={draft.description}
@@ -141,7 +171,12 @@
 							bind:reset={draft.reset.description}
 						/>
 					{:else if artist.description}
-						<Collapse fade="var(--card)" class="rounded-xl" height={descriptionHeight}>
+						<Collapse
+							snapshotId="artist-description"
+							fade="var(--card)"
+							class="rounded-xl"
+							height={descriptionHeight}
+						>
 							<Description
 								dom={artist.description_dom}
 								text={artist.description}
@@ -150,17 +185,33 @@
 						</Collapse>
 					{/if}
 				</div>
-				{#if !draft}
-					<div class="min-w-0 space-y-8">
-						<ProfileLinks links={artist.links} />
+				<div class="flex min-w-0 flex-col gap-4 min-[1200px]:self-stretch">
+					<div class="space-y-4" use:watchHeight={(h) => (membersHeight = h)}>
+						{#if !draft && artist.groups.length}
+							<RelatedArtists title="Member of" artists={artist.groups} />
+						{/if}
+						{#if !draft}<RelatedArtists title="Members" artists={artist.members} />{/if}
+						<!-- A group, a label or a collective has members; the list is here even when it is empty, so the first
+						     member can be added. An artist of another type shows the members it already has. -->
+						{#if draft && (['group', 'collective', 'label'].includes(draft.artistType) || draft.members.length)}
+							<MembersEditor bind:draft artistId={artist.id} />
+						{/if}
 					</div>
-				{/if}
+					{#if !draft}
+						<div class="min-[1200px]:mt-auto space-y-4" use:watchHeight={(h) => (linksHeight = h)}>
+							<ProfileLinks links={artist.links} />
+							<LatestRelease artistId={artist.id} />
+						</div>
+					{/if}
+				</div>
 			</div>
 		</div>
 
 		<AlbumGrid artistId={artist.id} roles={artist.album_roles} series={artist.series} bind:draft />
+		<AlbumGrid artistId={artist.id} roles={artist.appearance_roles} appearsOn bind:draft />
 		{#if !draft}
 			<ArtistVideos artistId={artist.id} />
+			<Collaborators artistId={artist.id} roles={artist.collaboration_roles} />
 			<SongList artistId={artist.id} roles={artist.song_roles} />
 			<TechnicalBlock
 				subject="artist"

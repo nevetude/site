@@ -150,6 +150,34 @@ async def test_tracks_are_in_the_order_of_the_discs(
     ]
 
 
+async def test_appears_on_is_albums_sharing_a_track_but_not_a_relation(
+    api: AsyncClient, sessionmaker: SessionMaker
+) -> None:
+    async with sessionmaker() as db:
+        album = await make_album(db, "Record", release_date=date(2013, 1, 1))
+        deluxe = await make_album(db, "Record Deluxe", release_date=date(2014, 1, 1))
+        compilation = await make_album(db, "Compilation", release_date=date(2015, 1, 1))
+        unrelated = await make_album(db, "Unrelated")
+        opener = await make_song(db, "Opener")
+        other = await make_song(db, "Other")
+        await place(db, album, opener)
+        await place(db, deluxe, opener)
+        await place(db, compilation, opener)
+        await place(db, unrelated, other)
+        db.add(
+            AlbumRelationship(
+                album_id=deluxe.id,
+                related_album_id=album.id,
+                type=AlbumRelationType.DELUXE_EDITION_OF,
+            )
+        )
+        await db.commit()
+
+    detail = (await api.get(f"/api/v1/albums/{album.id}")).json()
+
+    assert [a["base_name"] for a in detail["appears_on"]] == ["Compilation"]
+
+
 async def test_an_unknown_album_is_a_404(api: AsyncClient) -> None:
     for tail in ("", "/tracks", "/raw"):
         assert (await api.get(f"/api/v1/albums/999{tail}")).status_code == 404

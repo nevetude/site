@@ -9,8 +9,29 @@ from music_backend.enums import ArtistType, ImportKind, ImportState
 from music_backend.imports.artist import handle_discography
 from music_backend.imports.common import Context, Follow, Task
 from music_backend.imports.runner import NodeState, Progress, run_tasks
-from music_backend.models import Artist, ArtistAlias, ArtistMember, GeniusResponse, Revision
-from tests.fakes import FakeGenius, artist_payload, description, import_all, person
+from music_backend.models import (
+    Album,
+    AlbumCredit,
+    Artist,
+    ArtistAlias,
+    ArtistMember,
+    GeniusResponse,
+    Revision,
+    Song,
+    SongArtist,
+    SongCredit,
+)
+from tests.fakes import (
+    FakeGenius,
+    album_payload,
+    artist_payload,
+    description,
+    import_all,
+    person,
+    song_album,
+    song_payload,
+    track,
+)
 
 type SessionMaker = async_sessionmaker[AsyncSession]
 
@@ -297,8 +318,10 @@ async def test_discography_reads_the_artist_then_lists_the_newest_albums_up_to_t
             Context(fake_client), db, Task(ImportKind.DISCOGRAPHY, 604, limit=limit)
         )
 
-    # the artist has no members here, so the units are the albums only
-    assert tasks == [Task(ImportKind.ALBUM, i) for i in expected_albums]
+    # the artist has no members here, so the units are the albums and the songs list last
+    assert tasks == [Task(ImportKind.ALBUM, i) for i in expected_albums] + [
+        Task(ImportKind.SINGLES, 604)
+    ]
     assert fake.calls[0] == "/artists/604"  # first, so the job knows its name at once
     assert len(fake.calls) == 1 + pages
     assert (await artist_by_genius_id(sessionmaker, 604)).import_state == ImportState.FULL
@@ -352,3 +375,187 @@ async def test_a_group_among_the_members_brings_its_own_members(sessionmaker: Se
         states = {a.genius_id: a.import_state for a in await db.scalars(select(Artist))}
     full = ImportState.FULL
     assert states == {1: full, 50: full, 51: full, 52: full, 60: ImportState.STUB}
+
+
+async def test_full_discography_imports_member_releases_appearances_and_credits(
+    sessionmaker: SessionMaker,
+) -> None:
+    fake = FakeGenius(
+        artists={
+            1: artist_payload(1, "Crew", members=(person(10, "Ann"), person(20, "Bob"))),
+            10: artist_payload(10, "Ann", groups=(person(1, "Crew"), person(900, "Other"))),
+            20: artist_payload(20, "Bob"),
+            900: artist_payload(900, "Other", members=(person(10, "Ann"), person(30, "Outsider"))),
+        },
+        discographies={1: [400], 10: [100], 20: [100, 200]},
+        songlists={1: [700], 10: [500], 20: [500, 600]},
+        albums={
+            400: album_payload(400, "Crew Album", primary_artists=[person(1, "Crew")]),
+            100: album_payload(
+                100,
+                "Shared",
+                primary_artists=[person(10, "Ann"), person(20, "Bob")],
+                performance_groups=[{"label": "Producer", "artists": [person(77, "Producer")]}],
+            ),
+            200: album_payload(200, "Bob Album", primary_artists=[person(20, "Bob")]),
+            300: album_payload(300, "Guest Album", primary_artists=[person(78, "Guest")]),
+        },
+        tracks={
+            400: [track(700, "Crew Song")],
+            100: [track(500, "Shared Song")],
+            200: [track(600, "Bob Song")],
+            300: [track(601, "Guest Song")],
+        },
+        songs={
+            700: song_payload(700, "Crew Song", primary_artists=[person(1, "Crew")]),
+            500: song_payload(
+                500,
+                "Shared Song",
+                primary_artists=[person(10, "Ann")],
+                featured_artists=[person(78, "Guest")],
+                writer_artists=[person(77, "Producer")],
+                albums=[
+                    song_album(100, "Shared", 2020, person(10, "Ann"), person(20, "Bob")),
+                    song_album(300, "Guest Album", 2020, person(78, "Guest")),
+                ],
+            ),
+            600: song_payload(
+                600,
+                "Bob Song",
+                primary_artists=[person(20, "Bob")],
+                albums=[song_album(200, "Bob Album", 2020, person(20, "Bob"))],
+            ),
+            601: song_payload(601, "Guest Song", primary_artists=[person(78, "Guest")]),
+        },
+    )
+
+    failures = await import_all(sessionmaker, fake, Task(ImportKind.DISCOGRAPHY, 1))
+
+    assert failures == []
+    async with sessionmaker() as db:
+        artists = {a.genius_id: a.import_state for a in await db.scalars(select(Artist))}
+        albums = {a.genius_id: a.import_state for a in await db.scalars(select(Album))}
+        songs = {s.genius_id: s.import_state for s in await db.scalars(select(Song))}
+        album_credits = len((await db.scalars(select(AlbumCredit))).all())
+        song_credits = len((await db.scalars(select(SongCredit))).all())
+        song_id = await db.scalar(select(Song.id).where(Song.genius_id == 500))
+        featured = set(
+            await db.scalars(
+                select(Artist.genius_id)
+                .join(SongArtist, SongArtist.artist_id == Artist.id)
+                .where(SongArtist.song_id == song_id)
+            )
+        )
+    assert artists == {
+        1: ImportState.FULL,
+        10: ImportState.FULL,
+        20: ImportState.FULL,
+        77: ImportState.FULL,
+        78: ImportState.FULL,
+        900: ImportState.STUB,
+    }
+    assert albums == {
+        100: ImportState.FULL,
+        200: ImportState.FULL,
+        300: ImportState.FULL,
+        400: ImportState.FULL,
+    }
+    assert songs == {
+        500: ImportState.FULL,
+        600: ImportState.FULL,
+        601: ImportState.FULL,
+        700: ImportState.FULL,
+    }
+    assert (album_credits, song_credits) == (1, 1)
+    assert 78 in featured
+    for genius_id in (1, 10, 20):
+        assert fake.calls.count(f"/artists/{genius_id}") == 1
+        assert fake.calls.count(f"/artists/{genius_id}/albums") == 1
+        assert fake.calls.count(f"/artists/{genius_id}/songs") == 1
+    for genius_id in (100, 200, 300, 400):
+        assert fake.calls.count(f"/albums/{genius_id}") == 1
+    assert "/artists/900" not in fake.calls
+    assert "/artists/77/albums" not in fake.calls
+    assert "/artists/78/albums" not in fake.calls
+
+
+async def test_full_discography_imports_nested_members_but_not_their_other_groups(
+    sessionmaker: SessionMaker,
+) -> None:
+    fake = FakeGenius(
+        artists={
+            1: artist_payload(1, "Collective", members=(person(50, "Duo"),)),
+            50: artist_payload(
+                50,
+                "Duo",
+                members=(person(51, "One"), person(52, "Two")),
+                groups=(person(60, "Other"),),
+            ),
+        },
+        discographies={50: [100], 51: [101], 52: [102]},
+        albums={
+            100: album_payload(100, "Duo Album", primary_artists=[person(50, "Duo")]),
+            101: album_payload(101, "One Album", primary_artists=[person(51, "One")]),
+            102: album_payload(102, "Two Album", primary_artists=[person(52, "Two")]),
+        },
+    )
+
+    failures = await import_all(sessionmaker, fake, Task(ImportKind.DISCOGRAPHY, 1))
+
+    assert failures == []
+    async with sessionmaker() as db:
+        artists = {a.genius_id: a.import_state for a in await db.scalars(select(Artist))}
+        albums = set(await db.scalars(select(Album.genius_id)))
+    assert artists == {
+        1: ImportState.FULL,
+        50: ImportState.FULL,
+        51: ImportState.FULL,
+        52: ImportState.FULL,
+        60: ImportState.STUB,
+    }
+    assert albums == {100, 101, 102}
+    assert "/artists/60" not in fake.calls
+    assert "/artists/60/albums" not in fake.calls
+
+
+async def test_full_person_discography_does_not_import_collaborator_discographies(
+    sessionmaker: SessionMaker,
+) -> None:
+    fake = FakeGenius(
+        artists={
+            1: artist_payload(1, "Solo", groups=(person(10, "Band"),)),
+            10: artist_payload(
+                10, "Band", members=(person(1, "Solo"), person(2, "Mate"), person(3, "Writer"))
+            ),
+        },
+        discographies={1: [100], 10: [202], 2: [200], 3: [201]},
+        songlists={1: [500]},
+        albums={100: album_payload(100, "Solo Album", primary_artists=[person(1, "Solo")])},
+        tracks={100: [track(500, "Solo Song")]},
+        songs={
+            500: song_payload(
+                500,
+                "Solo Song",
+                primary_artists=[person(1, "Solo")],
+                featured_artists=[person(2, "Mate")],
+                writer_artists=[person(3, "Writer")],
+            )
+        },
+    )
+
+    failures = await import_all(sessionmaker, fake, Task(ImportKind.DISCOGRAPHY, 1))
+
+    assert failures == []
+    async with sessionmaker() as db:
+        artists = {a.genius_id: a.import_state for a in await db.scalars(select(Artist))}
+        albums = set(await db.scalars(select(Album.genius_id)))
+    assert artists == {
+        1: ImportState.FULL,
+        10: ImportState.FULL,
+        2: ImportState.FULL,
+        3: ImportState.FULL,
+    }
+    assert albums == {100}
+    for genius_id in (2, 3, 10):
+        assert f"/artists/{genius_id}/albums" not in fake.calls
+        assert f"/artists/{genius_id}/songs" not in fake.calls

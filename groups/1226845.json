@@ -1,0 +1,27 @@
+{
+  "genius_id": 1226845,
+  "name": "Futuristic'Ideasz",
+  "members": [
+    {
+      "genius_id": 1226846,
+      "name": "Cartier God",
+      "start": null,
+      "end": null,
+      "has_left": false,
+      "roles": [
+        "artist"
+      ]
+    },
+    {
+      "genius_id": 1623235,
+      "name": "Tre Beat",
+      "start": null,
+      "end": null,
+      "has_left": false,
+      "roles": [
+        "artist"
+      ]
+    }
+  ],
+  "discographies": false
+}

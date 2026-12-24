@@ -4,15 +4,16 @@ from typing import Any
 import httpx
 import respx
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import func, select
 from sqlalchemy.engine import URL
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from music_backend.config import Settings
 from music_backend.enums import ImportKind, ImportState, JobStatus, UserRole
 from music_backend.main import create_app
-from music_backend.models import AppUser, Artist, ImportJob
+from music_backend.models import AppUser, Artist, ImportJob, ImportRequest
 from tests.conftest import truncate_all_tables, wait_for_job
-from tests.fakes import album_payload, artist_payload, song_payload, track
+from tests.fakes import album_payload, artist_payload, person, song_payload, track
 
 GENIUS = "https://genius.com/api"
 
@@ -25,9 +26,18 @@ def answer(key: str, payload: dict[str, Any]) -> httpx.Response:
 
 def search_response(*hits: tuple[int, str]) -> dict[str, Any]:
     results = [
-        {"result": {"id": i, "name": n, "image_url": f"https://img/{i}.jpg"}} for i, n in hits
+        {
+            "result": {
+                "id": i,
+                "name": n,
+                "image_url": f"https://img/{i}.jpg",
+                "url": f"https://genius.com/artists/{i}",
+                "alternate_names": [],
+            }
+        }
+        for i, n in hits
     ]
-    return {"response": {"sections": [{"type": "artist", "hits": results}]}}
+    return {"response": {"sections": [{"type": "artists", "hits": results}]}}
 
 
 async def start(api: AsyncClient, kind: str, genius_id: int, **extra: Any) -> dict[str, Any]:
@@ -57,7 +67,7 @@ async def test_search_marks_artists_already_in_the_database(
             Artist(genius_id=2, name="Tribute", base_name="Tribute", import_state=ImportState.STUB)
         )
         await db.commit()
-    respx_mock.get(f"{GENIUS}/search/artist", params={"q": "Aphex Twin"}).respond(
+    respx_mock.get(f"{GENIUS}/search/artists", params={"q": "Aphex Twin"}).respond(
         json=search_response((1, "Aphex Twin"), (2, "Tribute"), (3, "Someone Else"))
     )
 
@@ -69,10 +79,43 @@ async def test_search_marks_artists_already_in_the_database(
     assert hits[1]["image_url"] == "https://img/1.jpg"
 
 
+async def test_search_gives_the_names_genius_also_knows_an_artist_by(
+    api: AsyncClient, respx_mock: respx.MockRouter
+) -> None:
+    respx_mock.get(f"{GENIUS}/search/artists", params={"q": "Kel Killuminati"}).respond(
+        json={
+            "response": {
+                "artists": [
+                    {
+                        "id": 7,
+                        "name": "KEL",
+                        "image_url": None,
+                        "alternate_names": ["Mikel Barkley & KEL KILLUMINATI", "KEL"],
+                    }
+                ]
+            }
+        }
+    )
+
+    response = await api.get("/api/v1/genius/search/artists", params={"q": "Kel Killuminati"})
+
+    assert response.json() == [
+        {
+            "genius_id": 7,
+            "name": "KEL",
+            "image_url": None,
+            "url": None,
+            "aliases": ["Mikel Barkley & KEL KILLUMINATI", "KEL"],
+            "db_state": None,
+            "artist_id": None,
+        }
+    ]
+
+
 async def test_search_reports_a_genius_failure_as_bad_gateway(
     api: AsyncClient, respx_mock: respx.MockRouter
 ) -> None:
-    respx_mock.get(f"{GENIUS}/search/artist").respond(status_code=500)
+    respx_mock.get(f"{GENIUS}/search/artists").respond(status_code=500)
 
     assert (await api.get("/api/v1/genius/search/artists", params={"q": "x"})).status_code == 502
 
@@ -181,6 +224,9 @@ async def test_discography_job_carries_the_albums_limit(
     respx_mock.get(f"{GENIUS}/artists/604").mock(
         return_value=answer("artist", artist_payload(604, "Radiohead"))
     )
+    respx_mock.get(f"{GENIUS}/artists/604/songs").respond(
+        json={"response": {"songs": [], "next_page": None}}
+    )
 
     job = await start(api, "discography", 604, albums_limit=0)  # 0: the artist and no albums
 
@@ -197,6 +243,8 @@ async def test_a_failing_child_does_not_fail_the_job(
         json={"response": {"tracks": [track(500), track(501)], "next_page": None}}
     )
     respx_mock.get(f"{GENIUS}/songs/500").mock(return_value=answer("song", song_payload(500)))
+    # The import also reads the song page for its lyrics; a page without text leaves no file.
+    respx_mock.get("https://genius.com/songs/500").respond(text="<html><body></body></html>")
     respx_mock.get(f"{GENIUS}/songs/501").respond(status_code=404)
     respx_mock.get(url__regex=rf"{GENIUS}/artists/\d+").mock(
         return_value=answer("artist", artist_payload(1))
@@ -274,6 +322,42 @@ async def test_a_second_request_for_the_same_target_returns_the_active_job(
     response = await api.post("/api/v1/imports", json={"kind": "artist", "genius_id": 21})
 
     assert (response.json()["id"], response.json()["status"]) == (running.id, "running")
+
+
+async def test_reading_an_artist_page_is_not_an_import(
+    api: AsyncClient, respx_mock: respx.MockRouter, sessionmaker: SessionMaker
+) -> None:
+    route = respx_mock.get(f"{GENIUS}/artists/21").mock(
+        return_value=answer("artist", artist_payload(21, "Band", members=(person(1, "Ann"),)))
+    )
+
+    response = await api.post("/api/v1/artists/read", json={"genius_id": 21})
+
+    assert response.status_code == 200
+    detail = response.json()
+    assert (detail["base_name"], detail["import_state"]) == ("Band", "full")
+    assert [(m["artist"]["base_name"], m["artist"]["import_state"]) for m in detail["members"]] == [
+        ("Ann", "stub")
+    ]
+    assert route.call_count == 1
+    async with sessionmaker() as db:
+        assert await db.scalar(select(func.count()).select_from(ImportJob)) == 0
+        assert await db.scalar(select(func.count()).select_from(ImportRequest)) == 0
+
+
+async def test_an_artist_already_read_in_full_is_not_asked_again(
+    api: AsyncClient, respx_mock: respx.MockRouter
+) -> None:
+    route = respx_mock.get(f"{GENIUS}/artists/21").mock(
+        return_value=answer("artist", artist_payload(21))
+    )
+
+    first = await api.post("/api/v1/artists/read", json={"genius_id": 21})
+    second = await api.post("/api/v1/artists/read", json={"genius_id": 21})
+
+    assert (first.status_code, second.status_code) == (200, 200)
+    assert second.json()["id"] == first.json()["id"]
+    assert route.call_count == 1
 
 
 async def test_cancelling_a_running_import(api: AsyncClient, respx_mock: respx.MockRouter) -> None:

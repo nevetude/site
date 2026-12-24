@@ -1,8 +1,21 @@
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from music_backend.enums import ArtistType, ImportKind, ImportState, JobStatus, SongArtistRole
-from music_backend.models import CreditRole, ImportJob, SongArtist, SongCredit
+from music_backend.enums import (
+    ArtistType,
+    ImportKind,
+    ImportMode,
+    ImportState,
+    JobStatus,
+    SongArtistRole,
+)
+from music_backend.models import (
+    ArtistMember,
+    CreditRole,
+    ImportJob,
+    SongArtist,
+    SongCredit,
+)
 from tests.factories import make_artist, make_song
 
 type SessionMaker = async_sessionmaker[AsyncSession]
@@ -29,10 +42,13 @@ async def test_filters_pick_the_blocks_of_the_home_page(
             import_state=ImportState.STUB,
         )
         await make_artist(db, "Stub Solo", genius_id=5, import_state=ImportState.STUB)
+        await make_artist(db, "Crew", genius_id=6, artist_type=ArtistType.COLLECTIVE)
+        await make_artist(db, "Running", genius_id=7, artist_type=ArtistType.PERSON)
         db.add_all(
             [
-                # only a finished import of the whole discography counts
+                # a started import counts; a failed one does not
                 ImportJob(kind=ImportKind.DISCOGRAPHY, genius_id=1, status=JobStatus.SUCCEEDED),
+                ImportJob(kind=ImportKind.DISCOGRAPHY, genius_id=7, status=JobStatus.RUNNING),
                 ImportJob(kind=ImportKind.DISCOGRAPHY, genius_id=3, status=JobStatus.FAILED),
                 ImportJob(kind=ImportKind.ARTIST, genius_id=2, status=JobStatus.SUCCEEDED),
             ]
@@ -40,11 +56,57 @@ async def test_filters_pick_the_blocks_of_the_home_page(
         await db.commit()
 
     full = "import_state=full"
-    assert await names(api, f"{full}&discography_imported=true") == ["Imported"]
-    assert await names(api, f"{full}&discography_imported=false&is_group=true") == ["Band"]
+    assert await names(api, f"{full}&discography_imported=true") == ["Imported", "Running"]
+    assert await names(api, f"{full}&discography_imported=false&is_group=true") == ["Band", "Crew"]
     assert await names(api, f"{full}&discography_imported=false&is_group=false") == ["Solo"]
     assert await names(api, "import_state=stub&is_group=true") == ["Stub Band"]
     assert await names(api, "import_state=stub&is_group=false") == ["Stub Solo"]  # NULL type counts
+
+
+async def test_the_members_of_an_imported_group_count_as_imported(
+    api: AsyncClient, sessionmaker: SessionMaker
+) -> None:
+    async with sessionmaker() as db:
+        group = await make_artist(db, "Band", genius_id=1, artist_type=ArtistType.GROUP)
+        member = await make_artist(db, "Member", genius_id=2)
+        base_group = await make_artist(db, "Base Band", genius_id=3, artist_type=ArtistType.GROUP)
+        base_member = await make_artist(db, "Base Member", genius_id=4)
+        page_group = await make_artist(db, "Page Only", genius_id=5, artist_type=ArtistType.GROUP)
+        page_member = await make_artist(db, "Page Member", genius_id=6)
+        db.add_all(
+            [
+                ArtistMember(group_id=group.id, member_id=member.id),
+                ArtistMember(group_id=base_group.id, member_id=base_member.id),
+                ArtistMember(group_id=page_group.id, member_id=page_member.id),
+                # a full group import reads its members' discographies too; base and artist-page imports do not
+                ImportJob(
+                    kind=ImportKind.DISCOGRAPHY,
+                    genius_id=1,
+                    mode=ImportMode.FULL,
+                    status=JobStatus.RUNNING,
+                ),
+                ImportJob(
+                    kind=ImportKind.DISCOGRAPHY,
+                    genius_id=3,
+                    mode=ImportMode.BASE,
+                    status=JobStatus.SUCCEEDED,
+                ),
+                ImportJob(
+                    kind=ImportKind.ARTIST,
+                    genius_id=5,
+                    mode=ImportMode.FULL,
+                    status=JobStatus.SUCCEEDED,
+                ),
+            ]
+        )
+        await db.commit()
+
+    full = "import_state=full"
+    assert await names(api, f"{full}&discography_imported=true") == ["Band", "Base Band", "Member"]
+    assert await names(api, f"{full}&discography_imported=false&is_group=false") == [
+        "Base Member",
+        "Page Member",
+    ]
 
 
 async def test_sorting_by_name_followers_and_tracks(

@@ -15,11 +15,12 @@ type Filters = {
 };
 
 /** The blocks of the home page. A full artist is in one block only: the first one that fits. */
-export const BLOCKS: { id: string; title: string; filters: Filters }[] = [
+export const BLOCKS: { id: string; title: string; filters: Filters; count?: false }[] = [
 	{
 		id: 'imported',
 		title: 'Imported by hand',
-		filters: { import_state: 'full', discography_imported: true }
+		filters: { import_state: 'full', discography_imported: true },
+		count: false
 	},
 	{
 		id: 'groups',

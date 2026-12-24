@@ -1,5 +1,5 @@
 import { api, type SongDetail, type SongPatch } from '#lib/api/client.js';
-import type { DraftArtist } from '#lib/features/edit/artist-list-editor.svelte';
+import type { DraftArtist } from '#lib/features/edit/artist-drag.svelte.js';
 import type { NewCover } from '#lib/features/edit/cover-editor.svelte';
 import type { DraftCredit } from '#lib/features/edit/credits-editor.svelte';
 import { DATE_HINT, PatchBuilder, releaseFields } from '#lib/features/edit/patch.js';

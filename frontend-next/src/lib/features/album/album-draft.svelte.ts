@@ -1,5 +1,5 @@
 import { api, type AlbumDetail, type AlbumPatch, type AlbumTrack } from '#lib/api/client.js';
-import type { DraftArtist } from '#lib/features/edit/artist-list-editor.svelte';
+import type { DraftArtist } from '#lib/features/edit/artist-drag.svelte.js';
 import type { DraftCredit } from '#lib/features/edit/credits-editor.svelte';
 import type { DraftTrack } from '#lib/features/album/tracklist-editor.svelte';
 import type { NewCover } from '#lib/features/edit/cover-editor.svelte';

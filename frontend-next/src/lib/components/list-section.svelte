@@ -8,18 +8,23 @@
 	// reads the next page (`more` false: the whole list is loaded at once, there is no button).
 	type Props = {
 		list: PagedList<T>;
+		also?: PagedList<unknown>; // a second list of the same block: empty only when both are, a failure of either shows
 		failed: string;
 		empty: string;
 		more?: boolean;
 		children: Snippet;
 	};
 
-	let { list, failed, empty, more = true, children }: Props = $props();
+	let { list, also, failed, empty, more = true, children }: Props = $props();
+
+	const loading = $derived(list.loading || !!also?.loading);
+	const anyFailed = $derived(list.failed || !!also?.failed);
+	const anyItems = $derived(list.items.length > 0 || (also?.items.length ?? 0) > 0);
 </script>
 
-{#if list.failed}
+{#if anyFailed}
 	<p class="text-sm text-destructive">{failed}</p>
-{:else if !list.loading && !list.items.length}
+{:else if !loading && !anyItems}
 	<p class="rounded-xl bg-card p-6 text-center text-sm text-subtle">{empty}</p>
 {:else}
 	{@render children()}

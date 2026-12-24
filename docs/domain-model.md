@@ -77,7 +77,7 @@ Known limit: a Latin group on a non-Latin base that is not in the version-word l
 ### artist
 `artist_type` comes after the name parts, then `import_state`. Own columns, in order: `artist_type` (`group` when it has members, `person` after a full import without members, NULL for a stub nobody called a group; also label, other; to be reworked later), `description` (plain text built from the `dom` tree of the response), `genius_url`, `cover_url`, `is_verified`, `is_meme_verified`, `followers_count`.
 - `artist_alias(id, artist_id, name)`: alternative names (unique per artist). Import only adds missing aliases and never removes any, so aliases typed by hand survive.
-- `artist_member(group_id, member_id, position)`: membership. Having members implies `artist_type = group` at import.
+- `artist_member(group_id, member_id, position)`: membership. The import sets `artist_type = group` when Genius lists members; a label or a collective has members too (set on the page). The roles of a member in the group are the user's and live in the edit layer (`artist_member_edit.roles`, see ADR 0006).
 - Genius `social_links` (Spotify, YouTube, website, ...) are not stored in a table: the artist page reads them from the stored response. Genius annotations and viewer-specific fields (`current_user_metadata`, tracking, share texts) are deliberately not stored.
 
 ### album

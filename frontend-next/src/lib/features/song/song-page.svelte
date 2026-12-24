@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { SvelteMap } from 'svelte/reactivity';
 	import { api } from '#lib/api/client.js';
-	import type { Lyrics, SongDetail } from '#lib/api/client.js';
+	import type { AlbumTrack, Lyrics, SongDetail } from '#lib/api/client.js';
 	import AlbumScore from '#lib/features/album/album-score.svelte';
 	import Credits from '#lib/features/album/credits.svelte';
 	import DebugData from '#lib/features/album/debug-data.svelte';
@@ -22,6 +23,7 @@
 	import SongInfo from '#lib/features/song/song-info.svelte';
 	import { songCredits, songVideos } from '#lib/features/song/song.js';
 	import Breadcrumbs from '#lib/components/breadcrumbs.svelte';
+	import NeighborsLine, { type Neighbor } from '#lib/components/neighbors-line.svelte';
 	import Collapse from '#lib/components/collapse.svelte';
 	import CreditsEditor from '#lib/features/edit/credits-editor.svelte';
 	import DescriptionEditor from '#lib/features/edit/description-editor.svelte';
@@ -55,10 +57,49 @@
 	const credits = $derived(songCredits(song));
 	const videos = $derived(songVideos(song));
 
+	// The neighbors of the song: the tracks just before and just after it in the tracklist of its album — the one the
+	// visitor came through, else the primary one (the placements come with it first). The tracklist is read once per
+	// album and kept, so walking the tracks with the arrows does not ask for it again, and the neighbors of the next
+	// page are known the moment it opens.
+	const home = $derived(via ?? song.albums[0]?.album ?? null);
+	const tracklists = new SvelteMap<number, AlbumTrack[]>();
+	const tracks = $derived(home ? tracklists.get(home.id) : undefined);
+	const index = $derived(tracks ? tracks.findIndex((track) => track.song_id === song.id) : -1);
+	const at = (j: number): Neighbor | null => {
+		const track = index >= 0 ? tracks?.[j] : undefined;
+		return track
+			? {
+					id: track.song_id,
+					base_name: track.base_name,
+					variant: track.variant,
+					cover_thumbnail_url: track.cover_thumbnail_url,
+					cover_explicit: track.explicit ?? false
+				}
+			: null;
+	};
+	const sides = $derived({ left: at(index - 1), right: at(index + 1) });
+	$effect(() => {
+		const album = home;
+		if (!album || tracklists.has(album.id)) return;
+		let alive = true;
+		void (async () => {
+			const res = await api.GET('/api/v1/albums/{album_id}/tracks', {
+				params: { path: { album_id: album.id } }
+			});
+			if (alive) tracklists.set(album.id, res.data ?? []);
+		})();
+		return () => {
+			alive = false;
+		};
+	});
+
 	// The edit mode: the pencil makes a draft of the song, Save sends what differs from it, and the page is read again.
 	let draft = $state<SongDraft | null>(null);
 	let saving = $state(false);
 	let error = $state('');
+
+	// The neighbors line is as wide as the column of the rating: its left edge never crosses the column's own.
+	let sideWidth = $state(0);
 
 	async function save() {
 		if (!draft) return;
@@ -74,8 +115,21 @@
 
 <svelte:head><title>{song.base_name} · Music</title></svelte:head>
 
-<div style:--artist-color={artistColor}>
-	<Breadcrumbs {trail} />
+<div
+	style:--artist-color={artistColor}
+	style:--neighbors-w={sideWidth ? `${sideWidth}px` : undefined}
+>
+	<Breadcrumbs {trail}>
+		{#snippet end()}
+			<NeighborsLine
+				left={sides.left}
+				right={sides.right}
+				label="Tracks of the album"
+				route="/songs/[id]"
+				off={draft !== null}
+			/>
+		{/snippet}
+	</Breadcrumbs>
 	<EditBar
 		editing={draft !== null}
 		{saving}
@@ -90,11 +144,12 @@
 
 	{#key song.id}
 		<div class="space-y-10">
-			<!-- One grid for all the blocks. The middle column is as wide as the lyrics (22.75rem at the least, 29.75rem at the most)
-			     and the right one takes what is left (12.25rem at the least). Under 1200px it is two columns, under 1000px one: the
-			     lyrics (the title is their top) come first. Nothing on the page moves while the clip is played. -->
+			<!-- One grid for all the blocks. The middle column, the container of the text, is always 480px, whatever the
+			     lines of the song are; the right one takes what is left (12.25rem at the least). Under 1200px it is two
+			     columns, under 1000px one: the lyrics (the title is their top) come first. Nothing on the page moves while
+			     the clip is played. -->
 			<div
-				class="grid grid-cols-[minmax(0,1fr)] items-start gap-x-8 gap-y-6 min-[1000px]:grid-cols-[380px_minmax(0,1fr)] min-[1200px]:grid-cols-[380px_minmax(22.75rem,max-content)_minmax(12.25rem,1fr)] min-[1200px]:grid-rows-[auto_1fr]"
+				class="grid grid-cols-[minmax(0,1fr)] items-start gap-x-8 gap-y-6 min-[1000px]:grid-cols-[380px_480px] min-[1200px]:grid-cols-[380px_480px_minmax(12.25rem,1fr)] min-[1200px]:grid-rows-[auto_1fr]"
 			>
 				<div
 					class="order-2 space-y-6 min-[1000px]:order-none min-[1000px]:col-start-1 min-[1000px]:row-start-1 min-[1000px]:row-end-4 min-[1200px]:row-end-3"
@@ -112,7 +167,7 @@
 				</div>
 
 				<div
-					class="order-1 min-w-0 min-[1000px]:order-none min-[1000px]:col-start-2 min-[1000px]:row-start-1 min-[1200px]:max-w-[29.75rem]"
+					class="order-1 min-w-0 min-[1000px]:order-none min-[1000px]:col-start-2 min-[1000px]:row-start-1"
 				>
 					<LyricsCard {song} {lyrics} tint={hint} bind:draft />
 				</div>
@@ -125,6 +180,7 @@
 				</div>
 
 				<div
+					bind:clientWidth={sideWidth}
 					class="order-4 min-w-0 space-y-6 min-[1000px]:order-none min-[1000px]:col-start-2 min-[1000px]:row-start-3 min-[1200px]:col-start-3 min-[1200px]:row-start-1 min-[1200px]:row-end-3"
 				>
 					<AlbumScore class="h-40" />

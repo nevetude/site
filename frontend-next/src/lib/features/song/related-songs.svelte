@@ -19,6 +19,7 @@
 					<li>
 						<TrackRow
 							href={resolve('/songs/[id]', { id: String(song.id) })}
+							extHref={song.import_state === 'stub' ? song.genius_url : undefined}
 							thumb={song.cover_thumbnail_url}
 							title={song.base_name}
 							variant={song.variant}

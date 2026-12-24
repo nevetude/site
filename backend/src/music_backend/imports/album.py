@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 
-from music_backend.enums import AlbumRelationType, AlbumType, ImportKind, ImportState
+from music_backend.enums import AlbumRelationType, AlbumType, ImportKind, ImportMode, ImportState
 from music_backend.imports.common import (
     Context,
     Follow,
@@ -52,8 +52,14 @@ RELATIONS: dict[str, tuple[AlbumRelationType, bool]] = {
 
 async def handle_album(ctx: Context, session: AsyncSession, task: Task) -> list[Task]:
     """The album and its tracklist. Queues its songs and artists; with `follow`, also the albums it is
-    related to (whose own relations then stay stubs)."""
+    related to (whose own relations then stay stubs). Base saves the album only when the artist asked for
+    is one of its primary artists, and leaves out the credits, the relations and the artists met."""
     raw = (await ctx.get(f"/albums/{task.genius_id}"))["album"]
+    base = task.mode is ImportMode.BASE
+    if base and task.owner is not None:
+        primary = {artist["id"] for artist in raw["primary_artists"]}
+        if task.owner not in primary:
+            return []  # the artist is only a guest of this album
     name = split_name(raw["name"])
     release_date, precision = partial_date(raw["release_date_components"])
 
@@ -66,7 +72,12 @@ async def handle_album(ctx: Context, session: AsyncSession, task: Task) -> list[
             "base_name": name.base_name,
             "disambiguator": name.disambiguator,
             "variant": name.variant,
-            "album_type": AlbumType(raw["album_type"]),
+            # Genius calls a multi-track single release "single"; a true single is a song with no album.
+            "album_type": (
+                AlbumType.MULTI_SINGLE
+                if raw["album_type"] == "single"
+                else AlbumType(raw["album_type"])
+            ),
             "language": raw["language"],
             "release_date": release_date,
             "release_date_precision": precision,
@@ -97,12 +108,16 @@ async def handle_album(ctx: Context, session: AsyncSession, task: Task) -> list[
     for position, cover in enumerate(raw["cover_arts"], start=1):
         await _save_cover_art(session, album.id, position, cover)
 
-    artists += await add_credits(
-        session, AlbumCredit, {"album_id": album.id}, raw["performance_groups"]
+    artists += (
+        []
+        if base  # the credits are the participations Base leaves out
+        else await add_credits(
+            session, AlbumCredit, {"album_id": album.id}, raw["performance_groups"]
+        )
     )
 
     related: list[dict[str, Any]] = []
-    for relation in raw["album_relationships"]:
+    for relation in [] if base else raw["album_relationships"]:
         relation_type, inverted = RELATIONS[relation["relationship_type"]]
         for other in relation["albums"]:
             other_album = await get_or_create_album_stub(session, other)
@@ -119,10 +134,23 @@ async def handle_album(ctx: Context, session: AsyncSession, task: Task) -> list[
 
     await log_changes(session, "album", album, raw, changes)
     # Any artist found walks to its groups and its members, the same as in a song.
-    queued = [Task(ImportKind.ARTIST, a["id"], Follow.ALL, name=a["name"]) for a in artists]
+    queued = (
+        []
+        if base
+        else [
+            Task(ImportKind.ARTIST, a["id"], Follow.ALL, mode=task.mode, name=a["name"])
+            for a in artists
+        ]
+    )
     queued += [
         # the songs walk as far as the album does: their own albums only when the album may follow its links
-        Task(ImportKind.SONG, item["song"]["id"], task.follow, name=item["song"]["title"])
+        Task(
+            ImportKind.SONG,
+            item["song"]["id"],
+            Follow.NONE if base else task.follow,
+            mode=task.mode,
+            name=item["song"]["title"],
+        )
         for item in tracks
     ]
     if Follow.RELATED in task.follow:

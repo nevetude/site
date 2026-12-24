@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { AlbumDetail, ArtistDetail, SongDetail } from '#lib/api/client.js';
+import type { AlbumDetail, AlbumTrack, ArtistDetail, SongDetail } from '#lib/api/client.js';
 
 // The API is answered here, not by the backend: the pages are opened in the edit mode, a field is changed, and what the
 // page sends on Save is what is looked at. (The fixtures are typed with the generated types, so they follow the API.)
@@ -10,6 +10,7 @@ const ann = {
 	genius_id: 11,
 	base_name: 'Ann',
 	cover_url: null,
+	genius_url: null,
 	artist_type: 'person' as const,
 	import_state: 'full' as const
 };
@@ -46,6 +47,7 @@ const album: AlbumDetail = {
 	tags: [],
 	credits: [],
 	related: [],
+	appears_on: [],
 	imports: [],
 	history: []
 };
@@ -84,7 +86,8 @@ const artist: ArtistDetail = {
 			ends_precision: null,
 			has_left: false,
 			start: null,
-			end: null
+			end: null,
+			roles: []
 		}
 	],
 	groups: [],
@@ -92,6 +95,8 @@ const artist: ArtistDetail = {
 	albums_count: 0,
 	song_roles: [],
 	album_roles: [],
+	appearance_roles: [],
+	collaboration_roles: [],
 	series: [],
 	genres: [],
 	imports: [],
@@ -143,7 +148,11 @@ async function serve(page: Page, answers: Record<string, unknown>) {
 	const writes: Record<string, unknown> = {};
 	await page.route('**/api/v1/**', (route) => {
 		const request = route.request();
-		const path = new URL(request.url()).pathname.replace('/api/v1', '');
+		const url = new URL(request.url());
+		const path = url.pathname.replace('/api/v1', '');
+		if (request.method() === 'GET' && url.searchParams.get('primary') === 'false') {
+			return route.fulfill({ json: { items: [], total: 0 } });
+		}
 		if (path === '/me') {
 			return route.fulfill({ json: { id: 1, login: 'admin', role: 'admin', can_edit: true } });
 		}
@@ -199,6 +208,86 @@ test('Cancel leaves the page as it was, and sends nothing', async ({ page }) => 
 	expect(writes).toEqual({});
 });
 
+test('the name of a stub track leads to Genius while the row opens its page here', async ({
+	page
+}) => {
+	const bob = {
+		id: 2,
+		base_name: 'Bob',
+		genius_url: 'https://genius.com/artists/22',
+		import_state: 'stub' as const
+	};
+	const stub: AlbumTrack = {
+		id: 1,
+		song_id: 500,
+		disc_number: 1,
+		position: 1,
+		base_name: 'Stub Tune',
+		variant: null,
+		genius_url: 'https://genius.com/songs/5000',
+		cover_thumbnail_url: null,
+		import_state: 'stub',
+		explicit: false,
+		view_count: 7,
+		is_primary: true,
+		artists: [bob],
+		featured: [],
+		producers: []
+	};
+	const full: AlbumTrack = {
+		...stub,
+		id: 2,
+		song_id: 5,
+		position: 2,
+		base_name: 'Tune',
+		genius_url: 'https://genius.com/songs/50',
+		import_state: 'full',
+		artists: [{ id: 1, base_name: 'Ann', genius_url: null, import_state: 'full' }]
+	};
+	await serve(page, {
+		'/albums/7': album,
+		'/albums/7/tracks': [stub, full],
+		'/albums/7/videos': [],
+		'/songs/500': {
+			...song,
+			id: 500,
+			genius_id: 5000,
+			name: 'Stub Tune',
+			base_name: 'Stub Tune',
+			import_state: 'stub',
+			genius_url: 'https://genius.com/songs/5000',
+			artists: [{ ...ann, ...bob, genius_id: 22, cover_url: null, artist_type: 'person' }]
+		},
+		'/songs/500/lyrics': { stanzas: [] }
+	});
+	await page.goto('/albums/7');
+
+	const rows = page.locator('li').filter({ hasText: 'Tune' });
+	const stubRow = rows.first();
+	const name = stubRow.locator('a[target="_blank"]');
+	await expect(name).toHaveAttribute('href', 'https://genius.com/songs/5000');
+	await expect(name).toContainText('Stub Tune');
+	// A stub is not marked with a word beside the name: its name itself is dimmed.
+	await expect(name).toHaveClass(/text-muted-foreground/);
+	await expect(stubRow.getByText('Stub', { exact: true })).toHaveCount(0);
+	// A full track keeps its row as one link to the page here, with no link of its own on the name.
+	await expect(rows.nth(1).locator('a')).toHaveCount(1);
+	await expect(rows.nth(1).locator('a')).toHaveAttribute('href', '/songs/5');
+	await expect(rows.nth(1).getByText('Tune')).not.toHaveClass(/text-muted-foreground/);
+
+	// The rest of the stub row still opens the page of the song here, and the names on that page lead to Genius.
+	await stubRow.locator('a[href="/songs/500"]').click();
+	await expect(page).toHaveURL(/\/songs\/500$/);
+	await expect(page.locator('a[href="https://genius.com/artists/22"]')).toHaveAttribute(
+		'target',
+		'_blank'
+	);
+	await expect(page.getByRole('heading', { level: 1 }).getByRole('link')).toHaveAttribute(
+		'href',
+		'https://genius.com/songs/5000'
+	);
+});
+
 test('an artist gets a main name, an alter ego from an alias and the time of a member', async ({
 	page
 }) => {
@@ -215,6 +304,11 @@ test('an artist gets a main name, an alter ego from an alias and the time of a m
 		.filter({ hasText: 'Annie' })
 		.dragTo(page.getByRole('heading', { name: 'Alter egos' }));
 	await page.getByLabel('Start of Bob').fill('2010');
+	// A member may do several things in a group: the roles are sent in the order they are shown in.
+	await page.getByRole('button', { name: 'Add a role to Bob' }).click();
+	await page.getByRole('option', { name: 'Guitar' }).click();
+	await page.getByRole('button', { name: 'Add a role to Bob' }).click();
+	await page.getByRole('option', { name: 'Producer' }).click();
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 
 	await expect
@@ -229,8 +323,60 @@ test('an artist gets a main name, an alter ego from an alias and the time of a m
 	await expect
 		.poll(() => writes['PUT /artists/1/members'])
 		.toEqual([
-			{ member_id: 2, start: { date: '2010-01-01', precision: 'year' }, end: null, has_left: false }
+			{
+				member_id: 2,
+				start: { date: '2010-01-01', precision: 'year' },
+				end: null,
+				has_left: false,
+				roles: ['producer', 'guitar']
+			}
 		]);
+});
+
+test('a member shows the roles in the order of their priority and the time in the group', async ({
+	page
+}) => {
+	await serve(page, {
+		'/artists/1': {
+			...artist,
+			members: [{ ...artist.members[0], roles: ['guitar', 'founder', 'producer', 'guitar'] }]
+		}
+	});
+	await page.goto('/artists/1');
+
+	await expect(page.getByText('Founder · Producer · Guitar')).toBeVisible();
+	await expect(page.getByText('2012–present')).toBeVisible();
+});
+
+test('a label with no members gets the first one, an Artist by default', async ({ page }) => {
+	const bob = {
+		id: 2,
+		genius_id: 22,
+		base_name: 'Bob',
+		cover_url: null,
+		genius_url: null,
+		artist_type: 'person' as const,
+		import_state: 'full' as const
+	};
+	const writes = await serve(page, {
+		'/artists/1': { ...artist, artist_type: 'label', members: [] },
+		'/artists/search': [bob]
+	});
+	await page.goto('/artists/1');
+	await page.getByRole('button', { name: 'Edit the page' }).click();
+
+	// The list of members is shown although the label has none yet: the first one is added here.
+	const field = page.getByLabel('Add a member');
+	await expect(field).toBeVisible();
+	await field.fill('Bob');
+	await page.getByRole('list', { name: 'Found' }).getByRole('button', { name: /Bob/ }).click();
+	// An artist that is added to a group is an Artist until another role is given.
+	await expect(page.getByText('Artist', { exact: true })).toBeVisible();
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+	await expect
+		.poll(() => writes['PUT /artists/1/members'])
+		.toEqual([{ member_id: 2, start: null, end: null, has_left: false, roles: ['artist'] }]);
 });
 
 test('an artist gets a series, and a release is found by name and put into it', async ({
@@ -310,17 +456,34 @@ test('Find series puts the releases with a shared title into a series', async ({
 test('a song gets a genre, a tag and a guest', async ({ page }) => {
 	const writes = await serve(page, {
 		'/songs/5': song,
-		'/songs/5/lyrics': null,
+		'/songs/5/lyrics': { stanzas: [{ title: null, lines: ['The first line'] }] },
 		'/genres': { id: 9, name: 'Phonk' },
 		'/artists/search': [{ ...ann, id: 3, base_name: 'Cat' }]
 	});
 	await page.goto('/songs/5');
+
+	// The edit mode shrinks the title into a frame of the height of the title, and the subtitle stands under it; the
+	// lyrics follow the fields of the artists.
+	const lyric = page.getByText('The first line');
+	const title = page.getByRole('heading', { level: 1 });
+	const titleBox = (await title.boundingBox())!;
 	await page.getByRole('button', { name: 'Edit the page' }).click();
+	const field = page.getByLabel('Title', { exact: true });
+	await expect(field).toBeVisible();
+	const fieldBox = (await field.boundingBox())!;
+	expect(fieldBox.y).toBeCloseTo(titleBox.y, 0);
+	expect(fieldBox.height).toBeCloseTo(titleBox.height, 0);
+	const subtitle = page.getByLabel('Subtitle', { exact: true });
+	await expect(subtitle).toBeVisible();
+	const subtitleBox = (await subtitle.boundingBox())!;
+	expect(subtitleBox.y).toBeGreaterThan(fieldBox.y + fieldBox.height);
+	expect((await lyric.boundingBox())!.y).toBeGreaterThan(subtitleBox.y + subtitleBox.height);
 
 	await page.getByLabel('Genre', { exact: true }).fill('Phonk');
 	await page.getByLabel('the tags', { exact: true }).fill('trap');
 	await page.getByLabel('the tags', { exact: true }).press('Enter');
-	await page.getByLabel('Add to the guests').fill('cat');
+	await page.getByRole('button', { name: 'Add to the guests', exact: true }).click();
+	await page.getByRole('textbox', { name: 'Add to the guests' }).fill('cat');
 	await page.getByRole('list', { name: 'Found' }).getByRole('button').first().click();
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 

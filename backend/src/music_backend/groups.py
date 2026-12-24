@@ -6,9 +6,9 @@ import json
 from datetime import date
 from typing import TYPE_CHECKING
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from music_backend.enums import DatePrecision
+from music_backend.enums import ArtistRole, DatePrecision
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -22,6 +22,8 @@ class GroupMember(BaseModel):
     start: str | None = None
     end: str | None = None
     has_left: bool = False
+    # What the user says the member does in the group (see `ArtistRole`), in its order.
+    roles: list[ArtistRole] = Field(default_factory=list)
 
 
 class Group(BaseModel):
@@ -44,19 +46,20 @@ def save_group(directory: Path, group: Group) -> None:
 
 
 def merged(old: Group | None, new: Group) -> Group:
-    """The group the user sends from the import form has no times (the form does not show them): the ones the file has
-    are kept for the members that are still in it."""
+    """The group the user sends from the import form has no times or roles (the form does not show them): the ones the
+    file has are kept for the members that are still in it."""
     known = {m.genius_id: m for m in old.members} if old else {}
     return new.model_copy(
         update={
             "members": [
                 m
-                if m.start or m.end or m.has_left or m.genius_id not in known
+                if m.start or m.end or m.has_left or m.roles or m.genius_id not in known
                 else m.model_copy(
                     update={
                         "start": known[m.genius_id].start,
                         "end": known[m.genius_id].end,
                         "has_left": known[m.genius_id].has_left,
+                        "roles": known[m.genius_id].roles,
                     }
                 )
                 for m in new.members

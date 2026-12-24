@@ -51,23 +51,38 @@ not rewriting.
   touches them and a re-import does not bring back what was removed; a field set by hand can be put back to Genius.
 - **Names**: an artist has main names in time (a name starts with a release), alter egos tied to releases and spellings
   (`Bladee`, `BLADEE`); wherever a date stands beside an artist the name valid on that date is shown.
-- **Groups**: a group of artists is a file in `groups/` (members with the time of each, and whether to import their
-  discographies); an import of a group shows its members first, walks groups and members without a depth limit and
-  draws the nesting live.
+- **Groups**: a group of artists is a file in `groups/` (members with the time of each); a Full discography import
+  brings every member's discography, including members of nested groups, and draws the nesting live.
+- **Roster in the import** (`/import`): pressing a found artist opens the roster of that artist below the field,
+  without starting an import. The search field takes half of the row; the artist, the import-mode button and the type
+  button stand to its right. The members come from the artist API (no second search) into an editable table with roles
+  and years (a member without a role is an Artist; `vocals` in the text is the Artist role); a member may be added or
+  taken out, and a roster typed as text may be pasted into the field above the table and read into it (the names, and
+  the aliases written beside them, are matched to artists already in the library, and a row the table already has is
+  not marked; a name the library does not have is looked up on Genius — the search first, then the alternate names of
+  the first hits — and kept as a stub marked **From text**; a name Genius does not know either is kept by hand as an
+  artist without a Genius page and marked **Not on Genius**, so every name of the text gets its row).
+  Without members the table starts empty. The **Import** button saves the list as the members of the artist and starts
+  the discography import. The mode button switches between **Full** (everything the walk finds) and **Base** (only the
+  artist's own albums and singles, for the group and every member of the roster, with no features and no stubs). The
+  type button cycles Collective, Group, Label, Person for an artist with members and Person,
+  Collective, Group, Label for one without. Pointing at a member shows the picture, biography and other names. The
+  parser is `backend/src/music_backend/roster.py`, read through `POST /roster/parse` and by
+  `tools/roster_parser/parse_roster.py`; the roles include **Design**.
 - **Technical block** on every page: import jobs of the entity, history of changes, the raw Genius response.
 
 ## Stack
 
-| Layer | Choice |
-|---|---|
-| Backend | Python 3.14, FastAPI, Pydantic v2, async everywhere |
-| Database | PostgreSQL 18 only (no SQLite, not even for dev), SQLAlchemy 2.1 async (asyncpg) + Alembic |
-| HTTP client | httpx (the Genius importer) |
-| Frontend | TypeScript (strict), SvelteKit with Svelte 5 (runes only), Vite |
-| UI | shadcn-svelte (Bits UI) on Tailwind 4, one dark, nearly monochrome theme; Lucide and Simple Icons |
-| API types | generated from the OpenAPI schema (`openapi-typescript`, `openapi-fetch`) |
-| Tooling | `uv` (Python), `pnpm` (JS), `ruff`, `mypy --strict`, `pytest`, `svelte-check`, `eslint` + `prettier`, `vitest`, `playwright` |
-| Infra | monorepo, Docker Compose for the local database |
+| Layer       | Choice                                                                                                                       |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Backend     | Python 3.14, FastAPI, Pydantic v2, async everywhere                                                                          |
+| Database    | PostgreSQL 18 only (no SQLite, not even for dev), SQLAlchemy 2.1 async (asyncpg) + Alembic                                   |
+| HTTP client | httpx (the Genius importer)                                                                                                  |
+| Frontend    | TypeScript (strict), SvelteKit with Svelte 5 (runes only), Vite                                                              |
+| UI          | shadcn-svelte (Bits UI) on Tailwind 4, one dark, nearly monochrome theme; Lucide and Simple Icons                            |
+| API types   | generated from the OpenAPI schema (`openapi-typescript`, `openapi-fetch`)                                                    |
+| Tooling     | `uv` (Python), `pnpm` (JS), `ruff`, `mypy --strict`, `pytest`, `svelte-check`, `eslint` + `prettier`, `vitest`, `playwright` |
+| Infra       | monorepo, Docker Compose for the local database                                                                              |
 
 Exact versions live in `backend/pyproject.toml` / `uv.lock` and `frontend-next/package.json` / `pnpm-lock.yaml`.
 
@@ -96,16 +111,17 @@ without login: `DEV_AUTO_LOGIN` (on by default) makes every request act as the u
 
 Useful commands:
 
-| Command | What it does |
-|---|---|
-| `make dev` (repo root) | the database, the migrations, the API on :8000 and the site on :8081 in one terminal |
-| `make reset` (repo root) | deletes the database volume and rebuilds the tables from the migrations, without asking (stop the API first) |
-| `cd backend && uv run alembic revision --autogenerate -m "..."` | a new migration |
-| `cd frontend-next && pnpm gen:api` | regenerates `src/lib/api/schema.d.ts` after an API change |
+| Command                                                         | What it does                                                                                                                                              |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make dev` (repo root)                                          | the database, the migrations, the API on :8000 and the site on :8081 in one terminal                                                                      |
+| `make reset` (repo root)                                        | drops the database of the library and rebuilds its tables from the migrations, without asking; the database of the collectives stays (stop the API first) |
+| `make reset-collectives` (repo root)                            | drops the database of the collectives and makes it empty again; the library stays (stop the API first)                                                    |
+| `cd backend && uv run alembic revision --autogenerate -m "..."` | a new migration                                                                                                                                           |
+| `cd frontend-next && pnpm gen:api`                              | regenerates `src/lib/api/schema.d.ts` after an API change                                                                                                 |
 
 Settings are environment variables (see [`.env.example`](.env.example) for the database container and
-[`backend/.env.example`](backend/.env.example) for the API): `DATABASE_URL`, `GENIUS_BASE_URL`,
-`GENIUS_MIN_INTERVAL_S`, `GENIUS_RETRY_BACKOFF_S`, `DEV_AUTO_LOGIN`. Never commit a real `.env`.
+[`backend/.env.example`](backend/.env.example) for the API): `DATABASE_URL`, `COLLECTIVES_DATABASE_URL`,
+`GENIUS_BASE_URL`, `GENIUS_MIN_INTERVAL_S`, `GENIUS_RETRY_BACKOFF_S`, `DEV_AUTO_LOGIN`. Never commit a real `.env`.
 
 ## Architecture
 
@@ -131,6 +147,7 @@ backend/        FastAPI app, importer, models, migrations, tests (uv project)
     models/     SQLAlchemy models (catalog, content, importing, system), the edit tables and the views that read them
     editing.py  the helpers of every edit: one transaction and one revision per change, fields set by hand, members
     groups.py   the group files (`groups/<genius id>.json`)
+    collectives.py  the list of the collectives, in a database of their own (ADR 0007)
     bio.py      reads "real name / born / died" from the start of an artist description
     names.py    splits a title into name, variant and disambiguator
   migrations/   Alembic (one initial migration while there is no data worth keeping)
@@ -142,7 +159,7 @@ frontend/       the first version of the site (Svelte UX), kept for comparison u
 groups/         groups of artists as files, outside the database (ADR 0004)
 docs/           domain model, decisions (ADRs), Genius API notes, parked fields and UI, experiments
 compose.yaml    local PostgreSQL
-Makefile        `make dev`, `make reset`
+Makefile        `make dev`, `make reset`, `make reset-collectives`
 CLAUDE.md       the rules of the project for the AI assistant (also a good summary of the code principles)
 ```
 
@@ -158,12 +175,12 @@ reads the normalized tables and serves facts; the site decides how to show them.
 
 ### Layers
 
-| Layer | Where | Responsibility |
-|---|---|---|
-| Models | `models/` | tables, column order, enum columns; no logic |
-| Importer | `imports/` | Genius → database; idempotent, per-entity transactions |
-| API | `api/` | routers, Pydantic response models, shared SQL (`queries.py`); no presentation logic |
-| Settings | `config.py` | `pydantic-settings`, loaded once |
+| Layer    | Where       | Responsibility                                                                      |
+| -------- | ----------- | ----------------------------------------------------------------------------------- |
+| Models   | `models/`   | tables, column order, enum columns; no logic                                        |
+| Importer | `imports/`  | Genius → database; idempotent, per-entity transactions                              |
+| API      | `api/`      | routers, Pydantic response models, shared SQL (`queries.py`); no presentation logic |
+| Settings | `config.py` | `pydantic-settings`, loaded once                                                    |
 
 ### The importer
 
@@ -174,8 +191,8 @@ reads the normalized tables and serves facts; the site decides how to show them.
 - **`follow` flags.** `Follow` (an enum flag) limits how far the walk goes. An artist follows its members and the groups
   it belongs to, each exactly one step, so a discography never turns into the whole of Genius. An album can follow its
   other editions (`Follow.RELATED`); its relations stay stubs.
-- **Runner** (`runner.py`). `run_tasks` handles the root task, then the *units* it found (for a discography: each album)
-  one after another, so a stop leaves complete albums. The *items* of one unit (its songs and artists) run in parallel,
+- **Runner** (`runner.py`). `run_tasks` handles the root task, then the _units_ it found (for a discography: each album)
+  one after another, so a stop leaves complete albums. The _items_ of one unit (its songs and artists) run in parallel,
   `WORKERS` at a time, each item with its own surroundings depth first. A failure of the root task fails the job; any
   other failure is logged and listed, and the job goes on ("Done, N failed").
 - **Races.** Parallel handlers meet the same new rows (an artist in two songs, the role "Writer"), so stubs and
@@ -231,6 +248,10 @@ Details and every decision: [`docs/domain-model.md`](docs/domain-model.md).
 - **Names by date**: `nickname` (kind `main` or `alter_ego`), `nickname_period` (a main name starts with a release),
   `nickname_use` (an alter ego or a spelling chosen on a release); the SQL expression `artist_name(...)` in
   `api/names.py` gives the name valid on a date for every query that shows an artist beside a date.
+- **Collectives are a second database** (ADR 0007): an artist whose type is `collective` is listed in
+  `music_collectives`, a database of the same Postgres server that the API makes on its first start, so a clean
+  library (`make reset`) keeps the list; `make reset-collectives` empties it. The database keeps a full copy of the
+  artist (a table `artist` with the columns of the library's one), refreshed at the start and when the type is set.
 - **Pictures**: every entity keeps only `cover_url` and, where Genius gives one, `cover_thumbnail_url`. The rest
   (headers, custom covers) is parked in the raw response ([`docs/parked-fields.md`](docs/parked-fields.md)).
 
@@ -239,19 +260,21 @@ Details and every decision: [`docs/domain-model.md`](docs/domain-model.md).
 `/api/v1`. The OpenAPI schema is the contract (`/docs` when the API runs); `operationId` equals the function name, so
 generated clients get stable method names.
 
-| Group | Endpoints |
-|---|---|
-| Health | `GET /health` |
-| Genius | `GET /genius/search/artists?q=` |
-| Imports | `POST /imports`, `GET /imports`, `GET /imports/monitor`, `GET /imports/{id}`, `/requests`, `/nesting`, `POST /imports/{id}/cancel` |
-| Artists (home page) | `GET /artists`, `GET /artists/roles` |
-| Artist page | `GET /artists/{id}`, `/songs`, `/albums`, `/videos`, `/releases`, `/raw`; `GET /artists/search` |
-| Album page | `GET /albums/{id}`, `/tracks`, `/videos`, `/raw` |
-| Song page | `GET /songs/{id}`, `/lyrics`, `/raw`; `GET /songs/search` |
-| Groups | `GET /groups`, `GET /groups/{genius_id}` (the members with their times, before an import) |
-| Who | `GET /me` (`can_edit`) |
-| Edits (editor) | `PATCH /artists/{id}`, `/albums/{id}`, `/songs/{id}` (fields, with `reset` to go back to Genius); `PUT` replaces a whole list: `/artists/{id}/nicknames`, `/artists/{id}/members`, `/albums/{id}/tracks`, `/albums/{id}/credits`, `/songs/{id}/artists`, `/songs/{id}/credits`, `/songs/{id}/tags` |
-| Dictionaries | `GET /credit-roles`, `GET /genres`, `POST /genres`, `GET /tags` |
+| Group               | Endpoints                                                                                                                                                                                                                                                                                          |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Health              | `GET /health`                                                                                                                                                                                                                                                                                      |
+| Genius              | `GET /genius/search/artists?q=`                                                                                                                                                                                                                                                                    |
+| Imports             | `POST /imports`, `GET /imports`, `GET /imports/monitor`, `GET /imports/{id}`, `/requests`, `/nesting`, `POST /imports/{id}/cancel`                                                                                                                                                                 |
+| Artists (home page) | `GET /artists`, `GET /artists/roles`                                                                                                                                                                                                                                                               |
+| Artist page         | `GET /artists/{id}`, `/songs`, `/albums`, `/videos`, `/releases`, `/raw`; `GET /artists/search`                                                                                                                                                                                                    |
+| Album page          | `GET /albums/{id}`, `/tracks`, `/videos`, `/raw`                                                                                                                                                                                                                                                   |
+| Song page           | `GET /songs/{id}`, `/lyrics`, `/raw`; `GET /songs/search`                                                                                                                                                                                                                                          |
+| Groups              | `GET /groups`, `GET /groups/{genius_id}` (the members with their times, before an import)                                                                                                                                                                                                          |
+| Collectives         | `GET /collectives` (the artists whose type is `collective`, with the name and the cover they have now), `DELETE /collectives/{genius_id}` (an entry the library no longer has; the store keeps a full copy of each artist)                                                                         |
+| Who                 | `GET /me` (`can_edit`)                                                                                                                                                                                                                                                                             |
+| Edits (editor)      | `PATCH /artists/{id}`, `/albums/{id}`, `/songs/{id}` (fields, with `reset` to go back to Genius); `PUT` replaces a whole list: `/artists/{id}/nicknames`, `/artists/{id}/members`, `/albums/{id}/tracks`, `/albums/{id}/credits`, `/songs/{id}/artists`, `/songs/{id}/credits`, `/songs/{id}/tags` |
+| Roster (editor)     | `POST /roster/parse`, `POST /artists/resolve` (a typed name to an artist of the library, or to a stub of Genius)                                                                                                                                                                                   |
+| Dictionaries        | `GET /credit-roles`, `GET /genres`, `POST /genres`, `GET /tags`                                                                                                                                                                                                                                    |
 
 Conventions: explicit response models (never ORM objects), one paging format for every list (`limit`, `offset`,
 `total`), 404 for a missing entity, 409 for a conflict, ISO 8601 timestamps, no presentation logic (names come as
@@ -346,18 +369,18 @@ the edit mode, with the API answered by the test).
 
 ## Documentation map
 
-| File | What is in it |
-|---|---|
-| [`CLAUDE.md`](CLAUDE.md) | the rules of the project: stack, product decisions, code principles, commands |
-| [`docs/handoff.md`](docs/handoff.md) | the state of the work, lessons learned, next steps (read it first when you come back) |
-| [`docs/domain-model.md`](docs/domain-model.md) | every table, column order, naming, constraints policy |
-| [`docs/decisions/`](docs/decisions) | ADRs: ORM, domain and import decisions, API-first, import UI and jobs, refactoring decisions, names / edits / membership |
-| [`docs/genius-api-notes.md`](docs/genius-api-notes.md) | verified facts about the Genius API (hosts, access, pagination, shapes) |
-| [`docs/parked-fields.md`](docs/parked-fields.md) | fields we deliberately do not store, and why |
-| [`docs/parked-ui.md`](docs/parked-ui.md) | UI that was designed and set aside |
-| [`docs/rate-limit/`](docs/rate-limit) | logs of a rate-limit measurement of the public API |
-| [`docs/experiments/`](docs/experiments) | small test pages for open questions |
-| [`notes.txt`](notes.txt) | the owner's own list of ideas (not built without agreement) |
+| File                                                   | What is in it                                                                                                            |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| [`CLAUDE.md`](CLAUDE.md)                               | the rules of the project: stack, product decisions, code principles, commands                                            |
+| [`docs/handoff.md`](docs/handoff.md)                   | the state of the work, lessons learned, next steps (read it first when you come back)                                    |
+| [`docs/domain-model.md`](docs/domain-model.md)         | every table, column order, naming, constraints policy                                                                    |
+| [`docs/decisions/`](docs/decisions)                    | ADRs: ORM, domain and import decisions, API-first, import UI and jobs, refactoring decisions, names / edits / membership |
+| [`docs/genius-api-notes.md`](docs/genius-api-notes.md) | verified facts about the Genius API (hosts, access, pagination, shapes)                                                  |
+| [`docs/parked-fields.md`](docs/parked-fields.md)       | fields we deliberately do not store, and why                                                                             |
+| [`docs/parked-ui.md`](docs/parked-ui.md)               | UI that was designed and set aside                                                                                       |
+| [`docs/rate-limit/`](docs/rate-limit)                  | logs of a rate-limit measurement of the public API                                                                       |
+| [`docs/experiments/`](docs/experiments)                | small test pages for open questions                                                                                      |
+| [`notes.txt`](notes.txt)                               | the owner's own list of ideas (not built without agreement)                                                              |
 
 ## Not built yet
 

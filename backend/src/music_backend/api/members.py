@@ -5,7 +5,7 @@ import asyncio
 import datetime as dt
 
 from fastapi import APIRouter, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,7 +15,7 @@ from music_backend.api.nicknames import ReleaseRef, release_refs
 from music_backend.api.queries import artist_ref_columns, get_or_404, refuse_unknown
 from music_backend.api.schemas import ArtistRef
 from music_backend.editing import Boundary, MemberSpec, log_revision, replace_members
-from music_backend.enums import DatePrecision
+from music_backend.enums import ArtistRole, DatePrecision
 from music_backend.groups import Group, GroupMember, format_partial_date, load_group, save_group
 from music_backend.models import Artist, ArtistMemberView, ArtistView
 
@@ -35,6 +35,7 @@ class MemberOut(BaseModel):
     has_left: bool
     start: ReleaseRef | None  # the release the start is tied to, if it is
     end: ReleaseRef | None
+    roles: list[ArtistRole]  # what the member does in the group, in the order of the enum
 
 
 class BoundaryIn(BaseModel):
@@ -51,6 +52,7 @@ class MemberIn(BaseModel):
     start: BoundaryIn | None = None
     end: BoundaryIn | None = None
     has_left: bool = False
+    roles: list[ArtistRole] = Field(default_factory=list)
 
 
 async def read_members(
@@ -69,6 +71,7 @@ async def read_members(
                 ArtistMemberView.ends_on,
                 ArtistMemberView.ends_precision,
                 ArtistMemberView.has_left,
+                ArtistMemberView.roles,
                 ArtistMemberView.start_album_id,
                 ArtistMemberView.start_song_id,
                 ArtistMemberView.end_album_id,
@@ -104,6 +107,7 @@ async def read_members(
             has_left=row.has_left,
             start=ref(row.start_album_id, row.start_song_id),
             end=ref(row.end_album_id, row.end_song_id),
+            roles=[ArtistRole(role) for role in row.roles],
         )
         for row in rows
     ]
@@ -123,6 +127,7 @@ async def put_members(
             Boundary(**item.start.model_dump()) if item.start else None,
             Boundary(**item.end.model_dump()) if item.end else None,
             item.has_left,
+            roles=list(item.roles),
         )
         for item in body
     ]
@@ -138,6 +143,7 @@ async def put_members(
                 "starts_on": m.starts_on,
                 "ends_on": m.ends_on,
                 "has_left": m.has_left,
+                "roles": m.roles,
             }
             for m in members
         ]
@@ -174,6 +180,7 @@ async def _write_group_file(
                 start=format_partial_date(m.starts_on, m.starts_precision) if m.starts_on else None,
                 end=format_partial_date(m.ends_on, m.ends_precision) if m.ends_on else None,
                 has_left=m.has_left,
+                roles=list(m.roles),
             )
             for m in members
             if m.artist.genius_id is not None

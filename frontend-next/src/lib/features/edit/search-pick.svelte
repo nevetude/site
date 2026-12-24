@@ -15,19 +15,32 @@
 	type Props = {
 		label: string; // for a screen reader: the field has a short grey hint
 		placeholder?: string;
-		button?: string;
+		button?: string; // the text of the button the field starts as; empty is a button of the plus alone
+		buttonLabel?: string; // the name of that button for a screen reader, when the text does not say it
+		icon?: boolean; // the plus in that button; off for a button whose text is a label of its own
+		compact?: boolean; // a field and a button of one line of text, for a line that keeps its height
 		search: (text: string) => Promise<T[]>;
 		onpick: (found: T) => void;
 		row: Snippet<[T]>;
 	};
 
-	let { label, placeholder = 'name', button, search, onpick, row }: Props = $props();
+	let {
+		label,
+		placeholder = 'name',
+		button,
+		buttonLabel,
+		icon = true,
+		compact = false,
+		search,
+		onpick,
+		row
+	}: Props = $props();
 
 	let text = $state('');
 	let found = $state<T[] | null>(null);
 	// The field itself is shown, not the button. `button` does not change while the component lives, so the start is enough.
 	// svelte-ignore state_referenced_locally
-	let active = $state(!button);
+	let active = $state(button === undefined);
 	let input = $state<HTMLInputElement | null>(null);
 	let timer: ReturnType<typeof setTimeout>;
 	let anchor = $state<HTMLElement>();
@@ -36,7 +49,7 @@
 
 	function close() {
 		found = null;
-		if (button && !text.trim()) active = false;
+		if (button !== undefined && !text.trim()) active = false;
 	}
 
 	$effect(() => {
@@ -47,7 +60,7 @@
 	// A moment after the last key, so typing a name does not ask for every prefix of it.
 	function typed() {
 		clearTimeout(timer);
-		if (!text.trim() && !button) {
+		if (!text.trim() && button === undefined) {
 			found = null;
 			return;
 		}
@@ -81,6 +94,7 @@
 				oninput={typed}
 				aria-label={label}
 				placeholder={button ? '' : placeholder}
+				class={compact ? 'h-7 px-1.5' : undefined}
 			/>
 		</div>
 	{:else}
@@ -88,9 +102,14 @@
 			<!-- Inter sits high in its line: measured, the capitals were 1px above the middle of the button, so the text is moved down by 1px.
 			     The plus is 7px from the left, the top and the bottom edge (6px inside the 1px border, as the 28px height leaves above and below it). -->
 			<Button
-				class="w-full justify-start gap-1 pl-[6px] text-[12.5px] leading-none text-muted-foreground hover:text-foreground"
+				class="w-full justify-start gap-1 text-[12.5px] leading-none text-muted-foreground hover:text-foreground {compact
+					? 'h-7 px-1.5'
+					: 'pl-[6px]'}"
+				aria-label={buttonLabel}
 				onclick={start}
-				><Plus strokeWidth={2.5} /><span class="translate-y-px">{button}</span></Button
+				>{#if icon}<Plus strokeWidth={2.5} />{/if}{#if button}<span class="translate-y-px"
+						>{button}</span
+					>{/if}</Button
 			>
 		</div>
 	{/if}

@@ -8,5 +8,5 @@
 <section
 	aria-label="Rating"
 	{style}
-	class="rounded-xl bg-card min-[1200px]:col-start-2 min-[1200px]:row-span-2 min-[1200px]:row-start-1 min-[1200px]:mb-[12.8px] {className}"
+	class="rounded-xl bg-card min-[1200px]:col-start-2 min-[1200px]:row-span-2 min-[1200px]:row-start-1 {className}"
 ></section>

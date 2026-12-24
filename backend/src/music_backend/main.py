@@ -11,20 +11,26 @@ from music_backend.api import (
     artist_edit,
     artist_page,
     artists,
+    collectives,
     credits_edit,
     dictionaries,
+    favorites,
     genius,
     groups,
     imports,
     me,
     members,
     nicknames,
+    roster,
     series,
     song_edit,
     song_page,
 )
 from music_backend.api.deps import SessionDep
-from music_backend.config import Settings, get_settings
+from music_backend.collectives import open_store
+from music_backend.collectives import sync as sync_collectives
+from music_backend.config import Settings, collectives_url, favorites_url, get_settings
+from music_backend.favorites import open_store as open_favorites_store
 from music_backend.imports.client import GeniusClient
 from music_backend.imports.manager import ImportManager
 
@@ -45,13 +51,20 @@ def create_app(
             official_url=settings.genius_official_url,
             user_token=settings.genius_user_token,
         )
-        manager = ImportManager(sessionmaker, client, settings.groups_dir)
+        manager = ImportManager(sessionmaker, client, settings.groups_dir, settings.lyrics_dir)
         await manager.recover()
+        store = await open_store(collectives_url(settings))
+        await sync_collectives(store, sessionmaker)
+        favorites_store = await open_favorites_store(favorites_url(settings))
         app.state.settings = settings
         app.state.sessionmaker = sessionmaker
         app.state.genius = client
         app.state.imports = manager
+        app.state.collectives = store
+        app.state.favorites = favorites_store
         yield
+        await favorites_store.close()
+        await store.close()
         await manager.shutdown()
         await client.aclose()
         await engine.dispose()
@@ -66,6 +79,8 @@ def create_app(
     app.include_router(album_page.router)
     app.include_router(album_edit.router)
     app.include_router(artists.router)
+    app.include_router(collectives.router)
+    app.include_router(favorites.router)
     app.include_router(artist_page.router)  # after the list: `/roles` must not be read as an id
     app.include_router(artist_edit.router)
     app.include_router(nicknames.router)
@@ -74,6 +89,7 @@ def create_app(
     app.include_router(genius.router)
     app.include_router(groups.router)
     app.include_router(imports.router)
+    app.include_router(roster.router)
     app.include_router(song_page.router)
     app.include_router(song_edit.router)
     app.include_router(credits_edit.songs)

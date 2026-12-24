@@ -364,19 +364,24 @@ async def test_unreleased_album_has_no_date_or_an_asterisk(
         assert album.is_released is not expected
 
 
-@pytest.mark.parametrize("album_type", [t.value for t in AlbumType])
+@pytest.mark.parametrize(
+    ("raw_type", "stored"),
+    [(t.value, t) for t in AlbumType if t is not AlbumType.MULTI_SINGLE]
+    + [("single", AlbumType.MULTI_SINGLE)],
+)
 async def test_every_type_of_album_genius_knows_is_stored(
-    sessionmaker: SessionMaker, album_type: str
+    sessionmaker: SessionMaker, raw_type: str, stored: AlbumType
 ) -> None:
-    """A type missing from `AlbumType` fails the import of the album (soundtrack once did, album 681187)."""
+    """A type missing from `AlbumType` fails the import of the album (soundtrack once did, album 681187).
+    A Genius "single" is several tracks under one cover: it is stored as multi_single."""
     fake = FakeGenius()
-    fake.albums[7] = album_payload(7, album_type=album_type)
+    fake.albums[7] = album_payload(7, album_type=raw_type)
     await import_all(sessionmaker, fake, Task(ImportKind.ALBUM, 7, follow=Follow.NONE))
 
     async with sessionmaker() as db:
         album = await db.scalar(select(Album).where(Album.genius_id == 7))
         assert album is not None
-        assert album.album_type == album_type
+        assert album.album_type == stored
 
 
 async def test_explicit_is_false_at_import_and_survives_a_reimport(

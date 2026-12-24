@@ -51,7 +51,7 @@
 </script>
 
 <!-- The columns have their own widths and do not follow the length of what is in them: the text columns cut with "…". -->
-<Table.Root class="table-fixed text-xs">
+<Table.Root class="min-w-[40rem] table-fixed text-xs">
 	<colgroup>
 		<col class="w-20" />
 		<col class="w-20" />

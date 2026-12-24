@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { snapshot } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { untrack } from 'svelte';
 	import { api, type ArtistSong } from '#lib/api/client.js';
 	import TrackRow from '#lib/components/track-row.svelte';
 	import { Card } from '#lib/components/ui/card/index.js';
@@ -20,7 +22,26 @@
 		return data;
 	});
 
+	let lastQuery = '';
+
+	snapshot({
+		id: untrack(() => `artist:${artistId}:top-tracks`),
+		capture: () => ({
+			query: JSON.stringify([artistId, ownSongs]),
+			list: list.capture()
+		}),
+		restore: (saved) => {
+			if (!saved.list.loading) {
+				lastQuery = saved.query;
+				list.restore(saved.list);
+			}
+		}
+	});
+
 	$effect(() => {
+		const query = JSON.stringify([artistId, ownSongs]);
+		if (query === lastQuery) return;
+		lastQuery = query;
 		void list.reload();
 	});
 </script>
@@ -33,9 +54,11 @@
 				<li>
 					<TrackRow
 						href={resolve('/songs/[id]', { id: String(song.id) })}
+						extHref={song.import_state === 'stub' ? song.genius_url : undefined}
 						thumb={song.cover_thumbnail_url}
 						title={song.base_name}
 						variant={song.variant}
+						dim={song.import_state === 'stub'}
 						producers={{ names: song.producers.map((producer) => producer.base_name) }}
 						views={song.view_count}
 					/>

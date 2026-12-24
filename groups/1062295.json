@@ -1,0 +1,57 @@
+{
+  "genius_id": 1062295,
+  "name": "Five Finger Posse",
+  "members": [
+    {
+      "genius_id": 1147674,
+      "name": "5G",
+      "start": null,
+      "end": null,
+      "has_left": false,
+      "roles": [
+        "artist"
+      ]
+    },
+    {
+      "genius_id": 1165836,
+      "name": "Alvin Abyss",
+      "start": null,
+      "end": null,
+      "has_left": false,
+      "roles": [
+        "artist"
+      ]
+    },
+    {
+      "genius_id": 1147091,
+      "name": "Yung Mojo",
+      "start": null,
+      "end": null,
+      "has_left": false,
+      "roles": [
+        "artist"
+      ]
+    },
+    {
+      "genius_id": 1148358,
+      "name": "Sub9K",
+      "start": null,
+      "end": null,
+      "has_left": false,
+      "roles": [
+        "artist"
+      ]
+    },
+    {
+      "genius_id": 2815594,
+      "name": "1990Morgue",
+      "start": null,
+      "end": null,
+      "has_left": false,
+      "roles": [
+        "artist"
+      ]
+    }
+  ],
+  "discographies": false
+}

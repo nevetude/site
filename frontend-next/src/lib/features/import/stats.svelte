@@ -1,5 +1,4 @@
 <script lang="ts">
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Clock from '@lucide/svelte/icons/clock';
 	import Gauge from '@lucide/svelte/icons/gauge';
 	import Hourglass from '@lucide/svelte/icons/hourglass';
@@ -8,6 +7,7 @@
 	import type { Job, Monitor } from '#lib/api/client.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
+	import { Progress } from '#lib/components/ui/progress/index.js';
 	import {
 		KINDS,
 		elapsedMs,
@@ -15,6 +15,8 @@
 		formatBytes,
 		formatDuration,
 		formatMs,
+		isActive,
+		sum,
 		tookTone
 	} from '#lib/features/import/imports.js';
 
@@ -22,9 +24,7 @@
 
 	let { job, now, monitor }: Props = $props();
 
-	// The four numbers are always there; the server, the response time and the answers open under them.
-	let more = $state(false);
-
+	const active = $derived(job !== null && isActive(job));
 	const elapsed = $derived(job ? elapsedMs(job, now) : null);
 	const eta = $derived(job ? etaMs(job, now) : null);
 	const perMinute = $derived(
@@ -36,26 +36,19 @@
 		{
 			label: 'Time left',
 			icon: Hourglass,
-			value: !job ? '—' : eta === null ? 'estimating…' : formatDuration(eta)
+			value: !active ? '—' : eta === null ? 'estimating…' : formatDuration(eta)
 		},
 		{ label: 'Requests', icon: Send, value: job ? String(job.requests_total) : '—' },
 		{ label: 'Per minute', icon: Gauge, value: perMinute === null ? '—' : String(perMinute) }
 	]);
 
-	const connection = $derived(monitor?.connection);
+	// A running job counts its steps live; a finished one keeps the final numbers.
+	const units = $derived(job?.progress ? sum(job.progress.units) : null);
+	const done = $derived(units?.done ?? job?.progress_done ?? 0);
+	const total = $derived(units?.total ?? job?.progress_total ?? 0);
+
 	const latency = $derived(monitor?.latency);
 	const answers = $derived(monitor?.answers);
-
-	const server = $derived<[string, string | null | undefined][]>([
-		['Host', connection?.host],
-		['Address', connection?.ip],
-		['Edge', connection && [connection.server, connection.edge].filter(Boolean).join(' · ')],
-		['Origin', connection?.origin],
-		[
-			'Protocol',
-			connection && [connection.http_version, connection.tls_version].filter(Boolean).join(' · ')
-		]
-	]);
 
 	const latencies = $derived<[string, number | undefined][]>([
 		['Last', latency?.last_ms],
@@ -104,12 +97,6 @@
 			{value || '—'}
 		</dd>
 	</div>
-{/snippet}
-
-{#snippet serverBody()}
-	<dl class="space-y-1.5">
-		{#each server as [label, value] (label)}{@render row(label, value)}{/each}
-	</dl>
 {/snippet}
 
 {#snippet latencyBody()}
@@ -170,18 +157,29 @@
 
 <Card.Root class="[--card-spacing:--spacing(5)]">
 	<Card.Header>
-		<Card.Title>Monitor</Card.Title>
+		<Card.Title>Statistics</Card.Title>
 		<Card.Description class="truncate">
 			{job
 				? `${KINDS[job.kind].one} · ${job.subject_name ?? `#${job.genius_id}`}`
 				: 'Nothing is running'}
 		</Card.Description>
 		<Card.Action
-			><Badge variant={job ? 'success' : 'default'}>{job ? 'Running' : 'Idle'}</Badge></Card.Action
+			><Badge variant={active ? 'success' : 'default'}>{active ? 'Running' : 'Idle'}</Badge
+			></Card.Action
 		>
 	</Card.Header>
 
 	<Card.Content class="space-y-4">
+		{#if job && total > 0}
+			<div class="space-y-1.5">
+				<div class="flex items-baseline justify-between text-xs text-muted-foreground">
+					<span>Progress</span>
+					<span class="tabular-nums">{done} / {total}</span>
+				</div>
+				<Progress value={done} max={total} aria-label="All steps of the import" />
+			</div>
+		{/if}
+
 		<dl class="grid grid-cols-2 gap-2">
 			{#each stats as stat (stat.label)}
 				<div class="rounded-lg bg-muted/60 p-3">
@@ -196,29 +194,15 @@
 			{/each}
 		</dl>
 
-		<button
-			type="button"
-			aria-expanded={more}
-			class="flex w-full items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-			onclick={() => (more = !more)}
-		>
-			<ChevronRight class="size-3.5 transition-transform {more ? 'rotate-90' : ''}" />
-			{more ? 'Less' : 'More'}
-		</button>
-		{#if more}
-			<div class="space-y-4">
-				{@render section('Server', undefined, serverBody)}
-				{@render section(
-					'Response time',
-					latency ? `last ${latency.samples} requests` : undefined,
-					latencyBody
-				)}
-				{@render section(
-					'Answers',
-					answers?.requests ? `last ${answers.requests} requests` : undefined,
-					answersBody
-				)}
-			</div>
-		{/if}
+		{@render section(
+			'Response time',
+			latency ? `last ${latency.samples} requests` : undefined,
+			latencyBody
+		)}
+		{@render section(
+			'Answers',
+			answers?.requests ? `last ${answers.requests} requests` : undefined,
+			answersBody
+		)}
 	</Card.Content>
 </Card.Root>

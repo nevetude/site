@@ -1,7 +1,7 @@
 import asyncio
 from collections.abc import AsyncIterator
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from alembic import command
@@ -12,6 +12,7 @@ from sqlalchemy.engine import URL, make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
+from music_backend.collectives import Store
 from music_backend.config import Settings, get_settings
 from music_backend.main import create_app
 from music_backend.models import Base
@@ -87,6 +88,32 @@ async def api(migrated_url: URL, tmp_path: Path) -> AsyncIterator[AsyncClient]:
     ):
         yield client
         await truncate_all_tables(migrated_url)
+        await truncate_collectives(app.state.collectives)
+        await truncate_favorites(app.state.favorites)
+
+
+@pytest.fixture
+async def collectives(api: AsyncClient) -> Store:
+    """The store of the collectives that the app of `api` uses; its database is made by the app's start."""
+    return cast(Store, cast(Any, api)._transport.app.state.collectives)
+
+
+async def truncate_collectives(store: Store) -> None:
+    async with store.sessions() as db:
+        await db.execute(text('TRUNCATE "artist" RESTART IDENTITY'))
+        await db.commit()
+
+
+@pytest.fixture
+async def favorites(api: AsyncClient) -> Store:
+    """The store of the favorites that the app of `api` uses; its database is made by the app's start."""
+    return cast(Store, cast(Any, api)._transport.app.state.favorites)
+
+
+async def truncate_favorites(store: Store) -> None:
+    async with store.sessions() as db:
+        await db.execute(text('TRUNCATE "favorite_artist" RESTART IDENTITY'))
+        await db.commit()
 
 
 async def truncate_all_tables(url: URL) -> None:

@@ -64,3 +64,8 @@ The user prefers to trust the Genius API and write the minimum of checks; a chec
 
 ## Album decisions (2026-10-12)
 Columns, cover arts table, four relation types stored once, all credits, and the parked-fields file are described in `docs/domain-model.md` and `docs/parked-fields.md`.
+
+## Singles (2026-11-15)
+- A Genius "single" release (several tracks under one cover) is stored as `album_type = 'multi_single'` and shown as **Maxi-Singles**. A true single is a **song no album holds and the artist is a main artist of**: no synthetic album rows are made for it.
+- A discography import ends with one `singles` unit: the artist's `/artists/{id}/songs` list. The albums ran first, so their songs are in full already and pass by without a request; only the standalone songs are read.
+- The artist page shows these songs in a **Singles** category among the release kinds: song cards in the same strips, leading to the song page. They take no part in the edit-mode drag (a song has no release kind). An explicit song shows its cover as it is, with the explicit mark beside the title (the blur and the eye are for album covers only).

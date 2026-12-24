@@ -157,9 +157,9 @@ class SongEdit(Base, Timestamps):
 
 class ArtistMemberEdit(Base):
     """A member of a group as the user has it. `removed` hides the row of Genius (the import does not bring it back),
-    the rest is new: the order, and the time the artist was in the group. Each end of the time is a release (the date
-    follows it) or a date (a year is enough); no end and `has_left` false means he is in the group now, no end and `has_left`
-    true that he left at a time nobody knows."""
+    the rest is new: the order, the time the artist was in the group and the roles of the artist in it. Each end of the
+    time is a release (the date follows it) or a date (a year is enough); no end and `has_left` false means he is in the
+    group now, no end and `has_left` true that he left at a time nobody knows."""
 
     __tablename__ = "artist_member_edit"
 
@@ -167,6 +167,9 @@ class ArtistMemberEdit(Base):
     member_id: Mapped[int] = fk("artist", primary_key=True)
     removed: Mapped[bool] = mapped_column(default=False, server_default=false())
     position: Mapped[int | None]
+    # The memberships of `enums.ArtistRole`, in the order of that enum. Only the user sets them: Genius has no roles
+    # for the members of a group.
+    roles: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
     start_album_id: Mapped[int | None] = fk("album", nullable=True)
     start_song_id: Mapped[int | None] = fk("song", nullable=True)
     start_date: Mapped[date | None]

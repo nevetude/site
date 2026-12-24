@@ -7,17 +7,19 @@
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import type { ArtistDraft } from '#lib/features/artist/artist-draft.svelte.js';
 	import BoundaryField from '#lib/features/artist/boundary-field.svelte';
+	import MemberRoles from '#lib/features/artist/member-roles.svelte';
+	import { DEFAULT_ROLE } from '#lib/features/artist/roles.js';
 	import ArtistPick from '#lib/features/edit/artist-pick.svelte';
 	import { moved } from '#lib/utils/list.js';
 
-	// The members of a group, in the order they are shown, with the time each one was in it. A member that Genius lists
-	// and is taken out here is only hidden: the import cannot bring them back. An artist is added from the library.
+	// The members of a group, in the order they are shown, with the time each one was in it and the roles of each. A
+	// member that Genius lists and is taken out here is only hidden: the import cannot bring them back. An artist is
+	// added from the library, as an Artist until the user says another role.
 	let { draft = $bindable(), artistId }: { draft: ArtistDraft | null; artistId: number } = $props();
 </script>
 
 {#if draft}
 	<section class="space-y-3 rounded-xl bg-card p-4" aria-label="Members">
-		<h2 class="text-base font-semibold">Members</h2>
 		<ul class="space-y-2" aria-label="Members of the group">
 			{#each draft.members as member, i (member.id)}
 				<li class="space-y-1.5 rounded-lg bg-muted/40 p-2">
@@ -50,6 +52,9 @@
 						>
 							<X />
 						</Button>
+					</div>
+					<div class="pl-9">
+						<MemberRoles bind:roles={draft.members[i].roles} name={member.name} />
 					</div>
 					<div class="flex flex-wrap items-center gap-x-3 gap-y-1 pl-9 text-xs text-subtle">
 						<span>from</span>
@@ -92,7 +97,8 @@
 						cover: artist.cover_url,
 						start: { release: null, date: '' },
 						end: { release: null, date: '' },
-						hasLeft: false
+						hasLeft: false,
+						roles: [DEFAULT_ROLE]
 					}
 				];
 			}}

@@ -16,6 +16,18 @@ export class PagedList<T> {
 
 	constructor(private fetchPage: (offset: number) => Promise<Page<T> | undefined>) {}
 
+	capture() {
+		return { items: this.items, total: this.total, failed: this.failed, loading: this.loading };
+	}
+
+	restore(saved: ReturnType<PagedList<T>['capture']>) {
+		++this.version;
+		this.items = saved.items;
+		this.total = saved.total;
+		this.failed = saved.failed;
+		this.loading = false;
+	}
+
 	reload(all = false) {
 		return this.load(false, all);
 	}

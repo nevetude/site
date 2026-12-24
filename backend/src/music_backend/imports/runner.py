@@ -8,9 +8,9 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from music_backend.enums import ImportKind, ImportState
+from music_backend.enums import ImportKind, ImportMode, ImportState
 from music_backend.imports.album import handle_album
-from music_backend.imports.artist import handle_artist, handle_discography
+from music_backend.imports.artist import handle_artist, handle_discography, handle_singles
 from music_backend.imports.client import RateLimitedError
 from music_backend.imports.common import Follow, Task
 from music_backend.imports.song import handle_song
@@ -41,6 +41,7 @@ HANDLERS: dict[ImportKind, Handler] = {
     ImportKind.ARTIST: handle_artist,
     ImportKind.ALBUM: handle_album,
     ImportKind.SONG: handle_song,
+    ImportKind.SINGLES: handle_singles,
 }
 # The entity a task is "about": the name in the progress, `result_id` of a job, the page of a request.
 ENTITY_MODEL: dict[ImportKind, type[Artist] | type[Album] | type[Song]] = {
@@ -48,6 +49,7 @@ ENTITY_MODEL: dict[ImportKind, type[Artist] | type[Album] | type[Song]] = {
     ImportKind.ARTIST: Artist,
     ImportKind.ALBUM: Album,
     ImportKind.SONG: Song,
+    ImportKind.SINGLES: Artist,
 }
 
 
@@ -155,6 +157,7 @@ async def _stored_children(session: AsyncSession, task: Task) -> list[Task] | No
     )
     if row is None or row.import_state is not ImportState.FULL:
         return None
+    base = task.mode is ImportMode.BASE
     if task.kind is not ImportKind.ALBUM:
         return []
     songs = await session.execute(
@@ -163,6 +166,19 @@ async def _stored_children(session: AsyncSession, task: Task) -> list[Task] | No
         .where(AlbumTrack.album_id == row.id)
         .order_by(AlbumTrack.sort_order)
     )
+    found = [
+        Task(
+            ImportKind.SONG,
+            gid,
+            Follow.NONE if base else task.follow,
+            mode=task.mode,
+            name=name,
+        )
+        for gid, name in songs
+        if gid
+    ]
+    if base:
+        return found
     artists = await session.execute(
         select(Artist.genius_id, Artist.name)
         .where(
@@ -171,8 +187,11 @@ async def _stored_children(session: AsyncSession, task: Task) -> list[Task] | No
         )
         .order_by(Artist.id)
     )
-    found = [Task(ImportKind.SONG, gid, task.follow, name=name) for gid, name in songs if gid]
-    found += [Task(ImportKind.ARTIST, gid, Follow.ALL, name=name) for gid, name in artists if gid]
+    found += [
+        Task(ImportKind.ARTIST, gid, Follow.ALL, mode=task.mode, name=name)
+        for gid, name in artists
+        if gid
+    ]
     if Follow.RELATED in task.follow:
         others = await session.execute(
             select(Album.genius_id, Album.name).where(
@@ -189,7 +208,9 @@ async def _stored_children(session: AsyncSession, task: Task) -> list[Task] | No
             )
         )
         found += [
-            Task(ImportKind.ALBUM, gid, Follow.NONE, name=name) for gid, name in others if gid
+            Task(ImportKind.ALBUM, gid, Follow.NONE, mode=task.mode, name=name)
+            for gid, name in others
+            if gid
         ]
     return found
 
@@ -211,7 +232,9 @@ async def run_tasks(
     The root's children are the job's units and are done one after another, each with its whole
     surroundings, so a stop leaves complete albums and not half of every album. The items of one unit
     (the songs of an album, ...) run in parallel, `workers` entities at a time, each item with its own
-    surroundings depth first. `extra` are more units of the root, put there by hand (the members of a saved group).
+    surroundings depth first. A member discography keeps its own albums and singles sequential: the
+    singles list can name a song that an album is still writing. `extra` are more units of the root,
+    put there by hand (the members of a saved group).
     """
     state = Progress(root=root)
     seen = {root.key}
@@ -278,6 +301,14 @@ async def run_tasks(
         met(task, children)
         new = [child for child in children if child.key not in seen]
         seen.update(child.key for child in new)
+        discographies = {child.genius_id for child in new if child.kind is ImportKind.DISCOGRAPHY}
+        # A discography reads its artist itself; an album met before that unit must not fetch the same page again.
+        seen.update((ImportKind.ARTIST, genius_id) for genius_id in discographies)
+        new = [
+            child
+            for child in new
+            if child.kind is not ImportKind.ARTIST or child.genius_id not in discographies
+        ]
         if task.kind is ImportKind.SONG:
             # The other albums of a song wait for the end of the job: the album being imported is finished first.
             later.extend(child for child in new if child.kind is ImportKind.ALBUM)
@@ -322,16 +353,20 @@ async def run_tasks(
         items = await handle(unit)
         state.unit = replace(unit, name=unit.name or await _name_of(sessionmaker, unit))
         state.items = _counts(items)
-        running = [asyncio.create_task(finish(item)) for item in items]
-        try:
-            await asyncio.gather(*running)
-        except BaseException:
-            # A 429, a crash or a cancel: stop the siblings too, and raise the first error as it is
-            # (a TaskGroup would wrap it in an ExceptionGroup).
-            for task in running:
-                task.cancel()
-            await asyncio.gather(*running, return_exceptions=True)
-            raise
+        if unit.kind is ImportKind.DISCOGRAPHY:
+            for item in items:
+                await finish(item)
+        else:
+            running = [asyncio.create_task(finish(item)) for item in items]
+            try:
+                await asyncio.gather(*running)
+            except BaseException:
+                # A 429, a crash or a cancel: stop the siblings too, and raise the first error as it is
+                # (a TaskGroup would wrap it in an ExceptionGroup).
+                for task in running:
+                    task.cancel()
+                await asyncio.gather(*running, return_exceptions=True)
+                raise
         _bump(state.units, unit.kind)
         await on_progress(state)
 

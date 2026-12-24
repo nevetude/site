@@ -28,5 +28,5 @@
 			</Breadcrumb.Item>
 		{/each}
 	</Breadcrumb.List>
-	{#if end}<div class="ml-auto">{@render end()}</div>{/if}
+	{#if end}<div class="ml-auto flex min-w-0 flex-1 justify-end">{@render end()}</div>{/if}
 </Breadcrumb.Root>

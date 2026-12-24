@@ -12,6 +12,7 @@ from sqlalchemy import (
     Subquery,
     and_,
     case,
+    distinct,
     func,
     literal,
     select,
@@ -193,13 +194,17 @@ def song_roles() -> Subquery:
 
 
 def album_roles() -> Subquery:
-    """(artist_id, album_id, role)"""
+    """(artist_id, album_id, role), including participation on the album's tracks."""
+    songs = song_roles()
     return union(
         select(
             AlbumArtistView.artist_id, AlbumArtistView.album_id, literal("Artist").label("role")
         ),
         select(AlbumCreditView.artist_id, AlbumCreditView.album_id, CreditRole.name).join(
             CreditRole, CreditRole.id == AlbumCreditView.role_id
+        ),
+        select(songs.c.artist_id, AlbumTrackView.album_id, songs.c.role).join(
+            songs, songs.c.song_id == AlbumTrackView.song_id
         ),
     ).subquery("album_role")
 
@@ -237,12 +242,24 @@ def album_card_columns() -> list[Any]:
         .correlate(AlbumView)
         .scalar_subquery()
     )
-    labels = (
+    # The label of the release: the one credited on the album itself, or the one its songs are credited to
+    # (the page of the album sums both into one group; the card takes the own one, else the songs').
+    own_labels = (
         select(func.array_agg(aggregate_order_by(album_artist_name, album_artist_name)))
         .select_from(AlbumCreditView)
         .join(CreditRole, CreditRole.id == AlbumCreditView.role_id)
         .join(Artist, Artist.id == AlbumCreditView.artist_id)
         .where(AlbumCreditView.album_id == AlbumView.id, CreditRole.name == "Label")
+        .correlate(AlbumView)
+        .scalar_subquery()
+    )
+    song_labels = (
+        select(func.array_agg(distinct(album_artist_name)))
+        .select_from(AlbumTrackView)
+        .join(SongCreditView, SongCreditView.song_id == AlbumTrackView.song_id)
+        .join(Artist, Artist.id == SongCreditView.artist_id)
+        .join(CreditRole, CreditRole.id == SongCreditView.role_id)
+        .where(AlbumTrackView.album_id == AlbumView.id, CreditRole.name == "Label")
         .correlate(AlbumView)
         .scalar_subquery()
     )
@@ -263,7 +280,7 @@ def album_card_columns() -> list[Any]:
         AlbumView.view_count,
         AlbumView.import_state,
         func.coalesce(artists, empty).label("artists"),
-        func.coalesce(labels, empty).label("labels"),
+        func.coalesce(own_labels, song_labels, empty).label("labels"),
     ]
 
 
@@ -274,6 +291,7 @@ def artist_ref_columns(name: ColumnElement[str]) -> list[Any]:
         ArtistView.genius_id,
         name.label("base_name"),
         ArtistView.cover_url,
+        ArtistView.genius_url,
         ArtistView.artist_type,
         ArtistView.import_state,
     ]
@@ -292,7 +310,7 @@ async def producers_of(
         scope=NicknameScope.CREDIT,
     )
     rows = await session.execute(
-        select(SongCreditView.song_id, Artist.id, name)
+        select(SongCreditView.song_id, Artist.id, name, Artist.genius_url, Artist.import_state)
         .join(Artist, Artist.id == SongCreditView.artist_id)
         .join(SongView, SongView.id == SongCreditView.song_id)
         .join(CreditRole, CreditRole.id == SongCreditView.role_id)
@@ -300,8 +318,12 @@ async def producers_of(
         .order_by(SongCreditView.id)
     )
     producers: dict[int, list[ArtistName]] = {}
-    for song_id, artist_id, producer in rows:
-        producers.setdefault(song_id, []).append(ArtistName(id=artist_id, base_name=producer))
+    for song_id, artist_id, producer, genius_url, import_state in rows:
+        producers.setdefault(song_id, []).append(
+            ArtistName(
+                id=artist_id, base_name=producer, genius_url=genius_url, import_state=import_state
+            )
+        )
     return producers
 
 

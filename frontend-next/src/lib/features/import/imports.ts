@@ -1,80 +1,42 @@
-import type {
-	Count,
-	ImportCreate,
-	ImportKind,
-	Job,
-	NestingNode,
-	RequestRow
-} from '#lib/api/client.js';
-
-export type Mode = ImportKind;
-
-// The first mode is a pipeline of ours, not one Genius endpoint, so it has no URL.
-export const MODES: { value: Mode; label: string }[] = [
-	{ value: 'discography', label: 'Discography of an artist' },
-	{ value: 'artist', label: 'artists/{id}' },
-	{ value: 'album', label: 'albums/{id}' },
-	{ value: 'song', label: 'songs/{id}' }
-];
-
-export const PREFIX: Record<Exclude<Mode, 'discography'>, string> = {
-	artist: 'genius.com/api/artists/',
-	album: 'genius.com/api/albums/',
-	song: 'genius.com/api/songs/'
-};
+import type { Count, ImportKind, Job, RequestRow } from '#lib/api/client.js';
 
 export const KINDS: Record<ImportKind, { one: string; many: string }> = {
 	discography: { one: 'Discography', many: 'Discographies' },
 	artist: { one: 'Artist', many: 'Artists' },
 	album: { one: 'Album', many: 'Albums' },
-	song: { one: 'Song', many: 'Songs' }
+	song: { one: 'Song', many: 'Songs' },
+	singles: { one: 'Singles', many: 'Singles' }
 };
 
-/** The id of the text field, or null while it is not a positive whole number. */
-export function parseId(idText: string) {
-	const id = Number(idText);
-	return idText.trim() && Number.isInteger(id) && id >= 1 ? id : null;
-}
-
-/** The request for the form, or null while the id is not a positive whole number. `group` is the settled list of a group. */
-export function importBody(
-	mode: Mode,
-	idText: string,
-	limitText: string,
-	group: ImportCreate['group'] = null
-): ImportCreate | null {
-	const id = parseId(idText);
-	if (id === null) return null;
-	const limit = limitText.trim() === '' ? null : Number(limitText);
-	return {
-		kind: mode,
-		genius_id: id,
-		albums_limit: mode === 'discography' ? limit : null,
-		group
-	};
-}
+export type EntityRow = {
+	genius_id: number;
+	name: string;
+	tone: Tone;
+	status_code: number | null;
+	page_url: string | null;
+};
 
 /**
- * The artists of the walk as the lines of an indented list: each one under the artist that found it first. Only where
- * something is nested: an artist found in an album or a song that brought nobody and is in no group is left out.
+ * One row per entity of this kind the job has asked for: the latest request decides the name and the status, and the
+ * entities come newest activity first. `rows` is the request log in order of arrival (oldest first).
  */
-export function nestingRows(nodes: NestingNode[]) {
-	const children = new Map<number | null, NestingNode[]>();
-	for (const node of nodes) {
-		const siblings = children.get(node.parent_id) ?? [];
-		siblings.push(node);
-		children.set(node.parent_id, siblings);
+export function entityRows(rows: RequestRow[], kind: ImportKind): EntityRow[] {
+	const seen = new Set<number>();
+	const out: EntityRow[] = [];
+	for (let i = rows.length - 1; i >= 0; i--) {
+		const row = rows[i];
+		if (row.task_kind !== kind || row.task_genius_id === null || seen.has(row.task_genius_id))
+			continue;
+		seen.add(row.task_genius_id);
+		out.push({
+			genius_id: row.task_genius_id,
+			name: row.task_name ?? `#${row.task_genius_id}`,
+			tone: requestTone(row),
+			status_code: row.status_code,
+			page_url: row.page_url ?? null
+		});
 	}
-	const rows: { node: NestingNode; depth: number }[] = [];
-	const walk = (parent: number | null, depth: number) => {
-		for (const node of children.get(parent) ?? []) {
-			if (parent === null && !children.has(node.genius_id) && !node.also_in.length) continue;
-			rows.push({ node, depth });
-			walk(node.genius_id, depth + 1);
-		}
-	};
-	walk(null, 0);
-	return rows;
+	return out;
 }
 
 export const isActive = (job: Job) => job.status === 'queued' || job.status === 'running';

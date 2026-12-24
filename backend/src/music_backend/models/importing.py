@@ -5,7 +5,7 @@ from sqlalchemy import BigInteger, ForeignKey, Index, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from music_backend.enums import ImportKind, JobStatus
+from music_backend.enums import ImportKind, ImportMode, JobStatus
 from music_backend.models.base import (
     ORDER_TIMESTAMPS,
     Base,
@@ -35,6 +35,9 @@ class ImportJob(Base, IdMixin, Timestamps):
         str | None
     ]  # name of the imported entity, known once its first request is done
     albums_limit: Mapped[int | None]  # discography only: how many of the newest albums; empty = all
+    mode: Mapped[ImportMode] = enum_column(
+        ImportMode, default=ImportMode.FULL, server_default=ImportMode.FULL.value
+    )
     status: Mapped[JobStatus] = enum_column(
         JobStatus, default=JobStatus.QUEUED, server_default=JobStatus.QUEUED.value
     )

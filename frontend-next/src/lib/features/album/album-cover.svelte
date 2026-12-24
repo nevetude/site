@@ -44,7 +44,7 @@
 				loading="lazy"
 				decoding="async"
 				referrerpolicy="no-referrer"
-				class="absolute inset-0 size-full rounded-lg object-cover opacity-80 brightness-75 transition-[transform,filter] duration-200 ease-out shadow-[0_6px_16px_rgba(0,0,0,0.4)] {blurred(
+				class="absolute inset-0 size-full rounded-lg object-cover opacity-80 brightness-75 transition-[translate,rotate,scale,filter] duration-300 ease-out shadow-[0_6px_16px_rgba(0,0,0,0.4)] {blurred(
 					cover
 				)
 					? 'scale-110 blur-xs'
@@ -63,7 +63,7 @@
 						alt=""
 						decoding="async"
 						referrerpolicy="no-referrer"
-						class="block size-full bg-black/20 object-cover transition-[filter,transform] duration-200 {hidden
+						class="block size-full bg-black object-contain transition-[scale,filter] duration-300 ease-out {hidden
 							? 'scale-110 blur-xs'
 							: ''}"
 					/>

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import type { AlbumDetail } from '#lib/api/client.js';
-	import { languageName } from '#lib/utils/albums.js';
+	import { albumTypeName, languageName } from '#lib/utils/albums.js';
 	import { formatFullDate } from '#lib/utils/format.js';
 	import FactRow from '#lib/components/fact-row.svelte';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -22,23 +22,19 @@
 	let { album, draft = $bindable(null) }: { album: AlbumDetail; draft?: AlbumDraft | null } =
 		$props();
 
-	// An abbreviation and a name of two words are written by hand; any other type is a word with a capital letter.
-	const TYPE_NAMES: Record<string, string> = { ep: 'EP', dj_mix: 'DJ mix' };
-	const typeName = (type: string) => TYPE_NAMES[type] ?? type[0].toUpperCase() + type.slice(1);
-
 	const TYPES = [
 		{ value: '', label: '—' },
 		...[
 			'album',
 			'ep',
-			'single',
+			'multi_single',
 			'compilation',
 			'live',
 			'mixtape',
 			'soundtrack',
 			'dj_mix',
 			'other'
-		].map((value) => ({ value, label: typeName(value) }))
+		].map((value) => ({ value, label: albumTypeName(value) }))
 	];
 	const STATUSES = [
 		{ value: '', label: 'Status: —' },
@@ -48,12 +44,14 @@
 
 	// A mockup: what will come from another source is written as the name of its field.
 	const MOCK = {
-		collective: 'Collective',
 		country: 'Country',
 		scenes: 'Scenes'
 	};
 
 	const labels = $derived(album.credits.find((group) => group.role === 'Label')?.artists ?? []);
+	const collectives = $derived(
+		album.artists.filter((artist) => artist.artist_type === 'collective')
+	);
 	const tooltip = $derived(
 		[album.base_name, album.variant, album.disambiguator].filter(Boolean).join(' ')
 	);
@@ -65,14 +63,20 @@
 	<TitleFields bind:draft placeholder="subtitle, for example Deluxe Version" />
 {/snippet}
 
+<!-- The state of a stub stands beside the title, where it is seen before the empty blocks under it. -->
+{#snippet stubState()}
+	<Badge variant="warning">Stub: not imported in full</Badge>
+{/snippet}
+
 <!-- Two blocks, for the two rows of the grid of the page: the title with the facts of the release, and the facts about it. -->
 <header
-	class="space-y-5 rounded-t-xl bg-card px-4 pt-4 min-[1200px]:col-start-1 min-[1200px]:row-start-1"
+	class="space-y-3 rounded-t-xl bg-card px-4 pt-4 min-[1200px]:col-start-1 min-[1200px]:row-start-1"
 >
 	<EntityTitle
 		title={album.base_name}
 		{tooltip}
 		genius={album.genius_url}
+		state={album.import_state === 'stub' && album.album_type ? stubState : undefined}
 		edit={draft ? editTitle : undefined}
 	>
 		{#snippet after()}
@@ -158,12 +162,14 @@
 			</FactRow>
 		{:else}
 			<FactRow label="Type">
-				{#if album.album_type}{typeName(album.album_type)}{:else}<span class="text-subtle">—</span
+				<!-- A stub with no type of its own says "Stub" in the place of the dash; with a type, the state stands
+				     beside the title instead, so it is said exactly once. -->
+				{#if album.import_state === 'stub' && !album.album_type}
+					<span class="text-warning">Stub</span>
+				{:else if album.album_type}{albumTypeName(album.album_type)}{:else}<span class="text-subtle"
+						>—</span
 					>{/if}
 				{#if album.is_released === false}<Badge variant="warning">Unreleased</Badge>{/if}
-				{#if album.import_state === 'stub'}<Badge variant="warning"
-						>Stub: not imported in full</Badge
-					>{/if}
 			</FactRow>
 			<FactRow label="Released">{date ?? 'No date'}</FactRow>
 		{/if}
@@ -176,7 +182,15 @@
 				</ClampList>
 			{:else}<span class="text-subtle">—</span>{/if}
 		</FactRow>
-		<FactRow label="Collective">{MOCK.collective}</FactRow>
+		<FactRow label="Collective">
+			{#if collectives.length}
+				<ClampList items={collectives} lines={1} float>
+					{#snippet item(artist)}<a href={resolve('/artists/[id]', { id: String(artist.id) })}
+							>{artist.base_name}</a
+						>{/snippet}
+				</ClampList>
+			{:else}<span class="text-subtle">—</span>{/if}
+		</FactRow>
 	</dl>
 </header>
 

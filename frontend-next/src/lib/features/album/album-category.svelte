@@ -3,8 +3,10 @@
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import X from '@lucide/svelte/icons/x';
-	import { tick } from 'svelte';
+	import { tick, untrack, type Snippet } from 'svelte';
+	import { snapshot } from '$app/navigation';
 	import { flip } from 'svelte/animate';
+	import { resolve } from '$app/paths';
 	import type { ArtistAlbum } from '#lib/api/client.js';
 	import AlbumCard from '#lib/features/album/album-card.svelte';
 	import type { ReleaseDrag } from '#lib/features/artist/release-drag.svelte.js';
@@ -12,8 +14,11 @@
 	import { cardSpan, cardHeight, cellsPerRow, coverSize, perRow } from '#lib/utils/albums.js';
 
 	type Props = {
+		snapshotId?: string; // stable per artist, block and category; reading mode only
 		title?: string; // none: only the controls of the strip
 		albums: ArtistAlbum[];
+		headerActions?: Snippet;
+		songs?: boolean; // the cards are songs (the Singles category): they lead to the page of the song
 		view: 'grid' | 'list';
 		openAll: boolean; // every category follows this; a click on the title still opens just one
 		startOpen?: boolean; // open from the start, as if the chevron was pressed; it can still be closed
@@ -29,8 +34,11 @@
 	};
 
 	let {
+		snapshotId,
 		title,
 		albums,
+		headerActions,
+		songs = false,
 		view,
 		openAll,
 		startOpen = false,
@@ -50,6 +58,43 @@
 	let track = $state<HTMLElement | null>(null);
 	let width = $state(0); // the width of the strip, which is the same open or closed
 	let offset = $state(0); // how far the strip is scrolled, in percent of its length
+	let more = $state(false); // there are albums past the right edge, so the last card fades
+	let scrub = $state(false); // the bar is held, so the hand stays closed even outside the bar
+	let restoring = false;
+	// The strip is drawn before its width is known, and its cards stand at the height of a width of zero until the
+	// width arrives: that first height must not be eased, or the block unfolds on every mount. Only a change after
+	// the strip has stood at its real height (a switch between the views) is animated.
+	let settled = $state(false);
+
+	const id = untrack(() => snapshotId);
+	if (id !== undefined) {
+		snapshot({
+			id,
+			capture: () => ({
+				expanded,
+				scrollLeft: scroller?.scrollLeft ?? 0,
+				width,
+				viewportWidth: window.innerWidth
+			}),
+			restore: (saved) => {
+				restoring = true;
+				width = saved.viewportWidth === window.innerWidth ? saved.width : 0;
+				void expanded;
+				expanded = saved.expanded;
+				void tick().then(async () => {
+					// The parent also restores openAll. Read its now-current derived value before
+					// overriding it, so a lazy recomputation cannot erase this category's choice.
+					void expanded;
+					expanded = saved.expanded;
+					if (!width && scroller) width = scroller.clientWidth;
+					await tick();
+					if (scroller) scroller.scrollLeft = saved.scrollLeft;
+					onscroll();
+					restoring = false;
+				});
+			}
+		});
+	}
 
 	// Closed, the strip is one row that scrolls sideways; open, the same cards wrap into rows. Both take
 	// the number of cards per row and the gap from the same place, so opening never resizes a card.
@@ -64,12 +109,25 @@
 	const height = $derived(cardHeight(width, view, cells, !!note));
 	const scrolls = $derived(!expanded && !fits);
 
+	// A frame after the width has arrived the real height has been drawn: from then on a change of it is eased.
+	$effect(() => {
+		if (settled || !width) return;
+		const frame = requestAnimationFrame(() => (settled = true));
+		return () => cancelAnimationFrame(frame);
+	});
+
+	// The width is read as soon as the strip is in the page, before the first paint: the cards take their real
+	// height at once, and nothing below them moves while the block is drawn. `watchWidth` only follows later changes.
+	$effect(() => {
+		if (scroller) width = scroller.clientWidth;
+	});
+
 	// A new order starts the strip from its beginning. Without this the browser keeps the album that was
 	// first in view in sight and carries the strip along with it. Showing or hiding the unreleased
 	// albums is not a new order: the strip stays where it was.
 	$effect(() => {
 		void resetKey;
-		if (scroller) scroller.scrollLeft = 0;
+		if (scroller && !restoring) scroller.scrollLeft = 0;
 	});
 
 	let seenEnd: number | undefined; // the number the first time it is read is not a request
@@ -81,7 +139,16 @@
 		void tick().then(() => scroller?.scrollTo({ left: scroller.scrollWidth, behavior: 'smooth' }));
 	});
 
-	const onscroll = () => scroller && (offset = (scroller.scrollLeft / scroller.scrollWidth) * 100);
+	const onscroll = () => {
+		if (!scroller) return;
+		offset = (scroller.scrollLeft / scroller.scrollWidth) * 100;
+		more = scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1;
+	};
+	// The albums, the width or the view can change the end of the strip without a scroll.
+	$effect(() => {
+		void [width, albums, expanded, view];
+		void tick().then(onscroll);
+	});
 	const scrollBy = (direction: 1 | -1) =>
 		scroller?.scrollBy({ left: direction * scroller.clientWidth });
 
@@ -106,6 +173,7 @@
 	}
 
 	function grab(event: PointerEvent) {
+		scrub = true;
 		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
 		seek(event);
 	}
@@ -115,23 +183,14 @@
 </script>
 
 <!-- In the edit mode the category takes a card that is dropped on it: the strip of its releases lights up while one is over
-     it; a category with no releases is only its header, and the header lights up. -->
-<!-- In the edit mode an empty category is a tall target with no gap around it: empty ones stand against each other. -->
-<section
-	class="group/category space-y-1 {drag && !albums.length ? 'my-0' : ''}"
-	data-category={drag ? type : undefined}
->
+     it; a category with no releases keeps an empty strip, so it stays a block and takes a drop too. -->
+<section class="group/category space-y-1" data-category={drag ? type : undefined}>
 	<!-- Without a title the header is only the controls of the strip: nothing to show while everything fits. -->
-	<header
-		class="flex items-center gap-3 pl-3 {drag && !albums.length
-			? 'h-14 rounded-lg pr-2 transition-colors duration-200'
-			: ''} {drag && !albums.length && receiving ? 'bg-foreground/10' : ''}"
-		class:hidden={!title && !scrolls}
-	>
+	<header class="flex items-center gap-3 pl-3" class:hidden={!title && !scrolls}>
 		{#if fits}
 			<h3
-				class="flex h-6 items-center text-sm font-medium text-foreground"
-				title="{albums.length} releases"
+				class="flex h-6 min-w-0 items-center truncate text-sm font-medium text-foreground"
+				title="{albums.length} {songs ? 'songs' : 'releases'}"
 			>
 				{title}
 			</h3>
@@ -141,15 +200,17 @@
 				type="button"
 				aria-expanded={expanded}
 				title="{expanded ? 'Hide' : 'Show'} {albums.length}"
-				class="group/title flex h-6 shrink-0 items-center gap-1.5 pr-2 text-foreground hover:text-white"
+				class="group/title flex h-6 min-w-0 items-center gap-1.5 pr-2 text-foreground hover:text-white"
 				onclick={() => (expanded = !expanded)}
 			>
-				<h3 class="text-sm font-medium">{title}</h3>
+				<h3 class="truncate text-sm font-medium">{title}</h3>
 				<!-- The chevron lights up with the name: the pointer on either of them is the pointer on the button. -->
 				{#if expanded}<ChevronDown
-						class="size-4 text-muted-foreground group-hover/title:text-white"
+						strokeWidth={3}
+						class="size-3.5 text-muted-foreground group-hover/title:text-white"
 					/>{:else}<ChevronRight
-						class="size-4 text-muted-foreground group-hover/title:text-white"
+						strokeWidth={3}
+						class="size-3.5 text-muted-foreground group-hover/title:text-white"
 					/>{/if}
 			</button>
 		{/if}
@@ -164,9 +225,11 @@
 				<div
 					bind:this={track}
 					use:wheel
-					class="flex h-6 min-w-0 flex-1 cursor-pointer items-center"
+					class="flex h-6 min-w-0 flex-1 items-center {scrub ? 'cursor-grabbing' : 'cursor-grab'}"
 					onpointerdown={grab}
 					onpointermove={(event) => event.buttons === 1 && seek(event)}
+					onpointerup={() => (scrub = false)}
+					onpointercancel={() => (scrub = false)}
 				>
 					<div class="relative h-2 w-full rounded-full bg-accent">
 						<div
@@ -179,14 +242,15 @@
 				<!-- A gap from the bar, so a click that misses the arrow does not land on the bar. -->
 				<div class="ml-3 flex shrink-0 items-center">
 					<button type="button" class={ARROW} aria-label="Scroll left" onclick={() => scrollBy(-1)}>
-						<ChevronLeft class="size-4" />
+						<ChevronLeft strokeWidth={3} class="size-3.5" />
 					</button>
 					<button type="button" class={ARROW} aria-label="Scroll right" onclick={() => scrollBy(1)}>
-						<ChevronRight class="size-4" />
+						<ChevronRight strokeWidth={3} class="size-3.5" />
 					</button>
 				</div>
 			</div>
 		{/if}
+		{@render headerActions?.()}
 	</header>
 
 	{#if albums.length || !drag}
@@ -197,7 +261,7 @@
 			{onscroll}
 			class="grid rounded-xl transition-colors duration-200 [overflow-anchor:none] {receiving
 				? 'bg-foreground/10'
-				: ''} {expanded
+				: ''} {scrolls && more ? 'fade-right' : ''} {expanded
 				? ''
 				: 'grid-flow-col overflow-x-auto overscroll-x-contain [scrollbar-width:none]'}"
 			style:grid-template-columns={expanded ? `repeat(${perView}, ${cardWidth})` : undefined}
@@ -223,8 +287,11 @@
 				>
 					<AlbumCard
 						{album}
+						href={songs ? resolve('/songs/[id]', { id: String(album.id) }) : undefined}
+						{songs}
 						layout={view}
 						{height}
+						animate={settled}
 						{note}
 						{showViews}
 						editing={!!drag}
@@ -246,5 +313,22 @@
 				</div>
 			{/each}
 		</div>
+	{:else}
+		<!-- In the edit mode an empty category keeps the place of its strip: the block does not vanish when its last
+		     release leaves, and the place takes a drop like any other. -->
+		<div
+			aria-hidden="true"
+			class="h-14 rounded-xl border border-dashed border-foreground/15 transition-colors duration-200 {receiving
+				? 'bg-foreground/10'
+				: ''}"
+		></div>
 	{/if}
 </section>
+
+<style>
+	/* A strip with more albums to the right: the last card fades into the panel, strongly enough that the year of
+	   the card cut by the edge is not read. */
+	.fade-right {
+		mask-image: linear-gradient(to right, #000 calc(100% - 6rem), transparent calc(100% - 1.5rem));
+	}
+</style>

@@ -54,10 +54,10 @@ async def test_the_text_comes_from_the_file_of_the_genius_id(
         absent = (await client.get(f"/api/v1/songs/{missing.id}/lyrics")).json()
         no_id = (await client.get(f"/api/v1/songs/{manual.id}/lyrics")).json()
         unknown = (await client.get("/api/v1/songs/999999/lyrics")).status_code
-        (tmp_path / "demo.txt").write_text("[Demo]\nshown everywhere\n", encoding="utf-8")
+        (tmp_path / "demo.txt").write_text("[Demo]\nnot shown\n", encoding="utf-8")
         shared = [
-            (await client.get(f"/api/v1/songs/{song.id}/lyrics")).json()["stanzas"][0]["lines"]
-            for song in (written, missing, manual)
+            (await client.get(f"/api/v1/songs/{song.id}/lyrics")).json()
+            for song in (missing, manual)
         ]
     await truncate_all_tables(migrated_url)
 
@@ -66,5 +66,5 @@ async def test_the_text_comes_from_the_file_of_the_genius_id(
         ["first line", "second line"],
     )
     assert (absent, no_id, unknown) == (None, None, 404)
-    # With a demo file every song without a file of its own shows it; a song with one keeps its own.
-    assert shared == [["first line", "second line"], ["shown everywhere"], ["shown everywhere"]]
+    # A song without a file of its own shows no text, even with a demo file in the folder.
+    assert shared == [None, None]

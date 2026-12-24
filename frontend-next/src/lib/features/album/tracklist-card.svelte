@@ -19,7 +19,7 @@
 </script>
 
 <!-- The colour of the cover, darker than the cards around it; without a cover the colour of a card. -->
-<section class="rounded-xl bg-card pt-3 pb-1" style:background-color={tint}>
+<section class="rounded-xl bg-card" style:background-color={tint}>
 	{#if draft}
 		<TracklistEditor bind:tracks={draft.tracks} />
 	{:else}

@@ -42,6 +42,8 @@ class Page[T](BaseModel):
 class ArtistName(BaseModel):
     id: int
     base_name: str
+    genius_url: str | None
+    import_state: ImportState
 
 
 class ArtistRef(BaseModel):
@@ -49,6 +51,7 @@ class ArtistRef(BaseModel):
     genius_id: int | None
     base_name: str
     cover_url: str | None
+    genius_url: str | None
     artist_type: ArtistType | None
     import_state: ImportState
 

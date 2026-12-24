@@ -3,13 +3,12 @@ import type { Job, RequestRow } from '#lib/api/client.js';
 import {
 	elapsedMs,
 	endpointOf,
+	entityRows,
 	etaMs,
 	formatBytes,
 	formatDuration,
-	importBody,
 	isActive,
 	isProblem,
-	nestingRows,
 	nextSort,
 	requestTone,
 	sortRows,
@@ -22,46 +21,47 @@ import {
 
 const job = (patch: Partial<Job> = {}) => ({ status: 'running', ...patch }) as Job;
 
-describe('importBody', () => {
-	it('is null until the id is a positive whole number', () => {
-		for (const text of ['', ' ', 'abc', '0', '-1', '1.5']) {
-			expect(importBody('artist', text, '')).toBeNull();
-		}
-	});
-
-	it('keeps the albums limit for a discography only', () => {
-		expect(importBody('discography', '604', '3')).toEqual({
-			kind: 'discography',
-			genius_id: 604,
-			albums_limit: 3,
-			group: null
-		});
-		expect(importBody('discography', '604', ' ')?.albums_limit).toBeNull();
-		expect(importBody('album', '604', '3')?.albums_limit).toBeNull();
-	});
-});
-
-describe('nestingRows', () => {
-	const node = (genius_id: number, parent_id: number | null) =>
+describe('entityRows', () => {
+	const row = (id: number, kind: string, genius_id: number, patch: Partial<RequestRow> = {}) =>
 		({
-			genius_id,
-			parent_id,
-			name: `n${genius_id}`,
-			kind: null,
-			via: null,
-			state: 'done',
-			also_in: []
-		}) as never;
+			id,
+			task_kind: kind,
+			task_genius_id: genius_id,
+			task_name: null,
+			status_code: 200,
+			page_url: null,
+			...patch
+		}) as RequestRow;
 
-	it('puts each artist under the one that found it, and leaves out one that nests nothing', () => {
-		const rows = nestingRows([node(1, null), node(2, 1), node(3, 1), node(4, 2), node(5, null)]);
-		expect(rows.map(({ node, depth }) => [node.genius_id, depth])).toEqual([
-			[1, 0],
-			[2, 1],
-			[4, 2],
-			[3, 1]
+	it('keeps one row per entity, the latest request deciding the name and the status', () => {
+		const rows = [
+			row(1, 'song', 7, { status_code: null }),
+			row(2, 'album', 9),
+			row(3, 'song', 7, { task_name: 'Creep', page_url: 'https://genius.com/songs/7' })
+		];
+		expect(entityRows(rows, 'song')).toEqual([
+			{
+				genius_id: 7,
+				name: 'Creep',
+				tone: 'success',
+				status_code: 200,
+				page_url: 'https://genius.com/songs/7'
+			}
 		]);
-		expect(nestingRows([])).toEqual([]);
+		expect(entityRows(rows, 'album').map((e) => e.genius_id)).toEqual([9]);
+		expect(entityRows(rows, 'artist')).toEqual([]);
+	});
+
+	it('puts the newest activity first and names the unnamed by id', () => {
+		const rows = [
+			row(1, 'artist', 1),
+			row(2, 'artist', 2),
+			row(3, 'artist', 1, { status_code: 404 })
+		];
+		const entities = entityRows(rows, 'artist');
+		expect(entities.map((e) => e.genius_id)).toEqual([1, 2]);
+		expect(entities[0]).toMatchObject({ name: '#1', tone: 'destructive', status_code: 404 });
+		expect(entities[1]).toMatchObject({ name: '#2', tone: 'success' });
 	});
 });
 

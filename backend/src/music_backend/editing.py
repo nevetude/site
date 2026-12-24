@@ -3,14 +3,14 @@
 Every change is one transaction that writes the edit rows and one `Revision` with what changed on the page: the value
 before and after, as the site showed them."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from pydantic_core import to_jsonable_python
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
-from music_backend.enums import DatePrecision, RevisionAction
+from music_backend.enums import ArtistRole, DatePrecision, RevisionAction
 from music_backend.models import ArtistMember, ArtistMemberEdit, ArtistMemberView, Revision
 
 if TYPE_CHECKING:
@@ -119,6 +119,16 @@ class MemberSpec:
     start: Boundary | None = None
     end: Boundary | None = None
     has_left: bool = False
+    roles: list[ArtistRole] = field(default_factory=list)
+
+
+_ROLE_ORDER = {role.value: index for index, role in enumerate(ArtistRole)}
+
+
+def ordered_roles(roles: Iterable[ArtistRole | str]) -> list[str]:
+    """The roles each once, in the order of `ArtistRole`; a value the enum does not know goes last."""
+    values = {role.value if isinstance(role, ArtistRole) else role for role in roles}
+    return sorted(values, key=lambda role: _ROLE_ORDER.get(role, len(_ROLE_ORDER)))
 
 
 def _boundary(prefix: str, boundary: Boundary | None) -> dict[str, object]:
@@ -152,6 +162,7 @@ async def replace_members(session: AsyncSession, group_id: int, members: list[Me
             removed=False,
             position=position,
             has_left=item.has_left,
+            roles=ordered_roles(item.roles),
             **_boundary("start", item.start),
             **_boundary("end", item.end),
         )

@@ -2,14 +2,17 @@
 	import type { ArtistDetail } from '#lib/api/client.js';
 	import EntityTitle from '#lib/components/entity-title.svelte';
 	import FactRow from '#lib/components/fact-row.svelte';
+	import FavoriteToggle from '#lib/components/favorite-toggle.svelte';
 	import { formatCount, formatFullDate } from '#lib/utils/format.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import ClampList from '#lib/components/clamp-list.svelte';
+	import CountChip from '#lib/components/count-chip.svelte';
 	import type { ArtistDraft } from '#lib/features/artist/artist-draft.svelte.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import ResetField from '#lib/features/edit/reset-field.svelte';
 	import SelectField from '#lib/features/edit/select-field.svelte';
 	import { nameTimeline } from '#lib/utils/nicknames.js';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
 	// `draft`: the page is being edited, and the type and the names are fields.
 	let { artist, draft = $bindable(null) }: { artist: ArtistDetail; draft?: ArtistDraft | null } =
@@ -17,7 +20,7 @@
 
 	const TYPES = [
 		{ value: '', label: '—' },
-		...['person', 'group', 'label', 'other'].map((value) => ({
+		...['person', 'collective', 'group', 'label', 'other'].map((value) => ({
 			value,
 			label: value[0].toUpperCase() + value.slice(1)
 		}))
@@ -83,12 +86,21 @@
 	</ResetField>
 {/snippet}
 
-<header class="space-y-5">
+{#snippet favorite()}
+	<FavoriteToggle
+		geniusId={artist.genius_id}
+		name={artist.base_name}
+		auto={artist.artist_type === 'collective'}
+	/>
+{/snippet}
+
+<header class="space-y-3">
 	<!-- What tells two artists of one name apart stands after the name; the line under it is the real name. -->
 	<EntityTitle
 		title={artist.base_name}
 		genius={artist.genius_url}
 		edit={draft ? editTitle : undefined}
+		state={favorite}
 	>
 		{#snippet after()}
 			{#if artist.disambiguator}<span class="text-base font-normal text-subtle"
@@ -126,27 +138,33 @@
 				>{/if}
 		</FactRow>
 		{#if works.length}<FactRow label="Works">{works.join(' · ')}</FactRow>{/if}
+		{#if !draft && artist.song_roles.length}
+			<FactRow label="Roles">
+				<ClampList items={artist.song_roles} lines={2} tiles float>
+					{#snippet item({ role, works })}<CountChip label={role} count={works} />{/snippet}
+				</ClampList>
+			</FactRow>
+		{/if}
 		{#if !draft && timeline.length > 1}
 			<FactRow label="Names">
 				{#each timeline as step, i (i)}
-					{#if i}<span class="mx-1 text-subtle">→</span>{/if}{step.name}{#if step.from}<span
-							class="ml-1 text-subtle tabular-nums">({step.from})</span
+					{#if i}<ChevronRight
+							strokeWidth={2.5}
+							class="mx-1 inline size-3.5 align-[-2px] text-subtle"
+						/>{/if}{step.name}{#if step.from}<span class="ml-1 text-subtle tabular-nums"
+							>({step.from})</span
 						>{/if}
 				{/each}
 			</FactRow>
 		{/if}
 		{#if !draft && egos.length}<FactRow label="Alter egos">{egos.join(', ')}</FactRow>{/if}
+		{#each person as row (row.label)}<FactRow label={row.label}>{row.value}</FactRow>{/each}
 		{#if !draft && artist.aliases.length}
 			<FactRow label="Also known as">
-				<ClampList items={artist.aliases} lines={1} float>
+				<ClampList items={artist.aliases} lines={4} float>
 					{#snippet item(alias)}{alias}{/snippet}
 				</ClampList>
 			</FactRow>
 		{/if}
 	</dl>
-	{#if person.length}
-		<dl>
-			{#each person as row (row.label)}<FactRow label={row.label}>{row.value}</FactRow>{/each}
-		</dl>
-	{/if}
 </header>

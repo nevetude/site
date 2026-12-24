@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { api, type ArtistCard as ArtistCardData, type RoleCount } from '#lib/api/client.js';
 	import ListSection from '#lib/components/list-section.svelte';
 	import RoleFilter from '#lib/components/role-filter.svelte';
@@ -9,7 +10,7 @@
 	import { PagedList } from '#lib/utils/paged.svelte.js';
 	import type { Order } from '#lib/utils/sort.js';
 
-	let { block }: { block: Block } = $props();
+	let { block, q = '' }: { block: Block; q?: string } = $props();
 
 	const PAGE = 60;
 
@@ -23,6 +24,7 @@
 			params: {
 				query: {
 					...block.filters,
+					q: q || undefined,
 					roles: selected,
 					sort,
 					order: order ?? undefined,
@@ -34,31 +36,39 @@
 		return data;
 	});
 
-	// A new sort or a new set of roles starts the list again from the top.
+	// A new sort, a new set of roles or another search starts the list again from the top.
 	$effect(() => {
-		void [sort, order, selected];
-		void list.reload();
+		void [sort, order, selected, q];
+		// The reload reads the total it starts from: untracked, the effect does not run again when the answer sets it.
+		untrack(() => list.reload());
 	});
 
 	$effect(() => {
 		void api
-			.GET('/api/v1/artists/roles', { params: { query: block.filters } })
+			.GET('/api/v1/artists/roles', {
+				params: { query: { ...block.filters, q: q || undefined } }
+			})
 			.then(({ data }) => (roles = data ?? []));
 	});
 </script>
 
-<section class="space-y-3">
-	<SectionHeader title={block.title} count={list.total}>
-		{#snippet actions()}<SortMenu options={SORTS} bind:sort bind:order />{/snippet}
-	</SectionHeader>
+{#if !q || list.total > 0}
+	<section class="space-y-3">
+		<SectionHeader title={block.title} count={block.count === false ? undefined : list.total}>
+			{#snippet actions()}<SortMenu options={SORTS} bind:sort bind:order />{/snippet}
+		</SectionHeader>
 
-	<RoleFilter roles={roles.map(({ role, artists }) => ({ role, count: artists }))} bind:selected />
+		<RoleFilter
+			roles={roles.map(({ role, artists }) => ({ role, count: artists }))}
+			bind:selected
+		/>
 
-	<ListSection {list} failed="The list did not load. Is the backend running?" empty="No artists">
-		<div class="grid grid-cols-[repeat(auto-fill,minmax(14.875rem,1fr))] gap-3">
-			{#each list.items as artist (artist.id)}
-				<ArtistCard {artist} />
-			{/each}
-		</div>
-	</ListSection>
-</section>
+		<ListSection {list} failed="The list did not load. Is the backend running?" empty="No artists">
+			<div class="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(14.875rem,1fr))]">
+				{#each list.items as artist (artist.id)}
+					<ArtistCard {artist} />
+				{/each}
+			</div>
+		</ListSection>
+	</section>
+{/if}

@@ -1,0 +1,65 @@
+{
+  "genius_id": 44,
+  "name": "Three 6 Mafia",
+  "members": [
+    {
+      "genius_id": 5339,
+      "name": "DJ Paul",
+      "start": null,
+      "end": null,
+      "has_left": false,
+      "roles": []
+    },
+    {
+      "genius_id": 5996,
+      "name": "Gangsta Boo",
+      "start": null,
+      "end": null,
+      "has_left": false,
+      "roles": []
+    },
+    {
+      "genius_id": 5342,
+      "name": "Lord Infamous",
+      "start": null,
+      "end": null,
+      "has_left": false,
+      "roles": []
+    },
+    {
+      "genius_id": 6971,
+      "name": "Koopsta Knicca",
+      "start": null,
+      "end": null,
+      "has_left": false,
+      "roles": []
+    },
+    {
+      "genius_id": 166,
+      "name": "Crunchy Black",
+      "start": null,
+      "end": null,
+      "has_left": false,
+      "roles": []
+    },
+    {
+      "genius_id": 1073,
+      "name": "Juicy J",
+      "start": null,
+      "end": null,
+      "has_left": false,
+      "roles": []
+    },
+    {
+      "genius_id": 36018,
+      "name": "DJ Smokey",
+      "start": null,
+      "end": null,
+      "has_left": false,
+      "roles": [
+        "artist"
+      ]
+    }
+  ],
+  "discographies": false
+}

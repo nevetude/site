@@ -4,7 +4,6 @@
 	import { formatCount, formatFullDate } from '#lib/utils/format.js';
 	import FactRow from '#lib/components/fact-row.svelte';
 	import { api } from '#lib/api/client.js';
-	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import ChipsEditor from '#lib/features/edit/chips-editor.svelte';
 	import PartialDateInput from '#lib/features/edit/partial-date-input.svelte';
@@ -51,26 +50,21 @@
 			<FactRow label="Released">{date ?? 'No date'}</FactRow>
 		{/if}
 		<FactRow label="Language">{song.language ? languageName(song.language) : dash}</FactRow>
-		<!-- One line: a long place is cut with "…", so the panel keeps its height. -->
-		<FactRow label="Recorded">
-			<span class="block truncate" title={song.recording_location ?? undefined}>
-				{song.recording_location ?? dash}
-			</span>
-		</FactRow>
-		<FactRow label="Views">
-			{#if song.view_count}{formatCount(song.view_count)}{:else}{dash}{/if}
-			{#if song.import_state === 'stub'}<Badge variant="warning">Stub: not imported in full</Badge
-				>{/if}
-		</FactRow>
+		<!-- A fact with nothing to say has no row: an empty place or a count of views is not a fact. -->
+		{#if song.recording_location}
+			<!-- One line: a long place is cut with "…", so the panel keeps its height. -->
+			<FactRow label="Recorded">
+				<span class="block truncate" title={song.recording_location}>
+					{song.recording_location}
+				</span>
+			</FactRow>
+		{/if}
+		{#if song.view_count}
+			<FactRow label="Views">{formatCount(song.view_count)}</FactRow>
+		{/if}
 	</dl>
 	<dl>
 		<FactRow label="Lyrics"><span class="capitalize">{song.lyrics_state ?? dash}</span></FactRow>
-		<FactRow label="Content">
-			{#if song.explicit || song.instrumental}
-				{#if song.explicit}<Badge>Explicit</Badge>{/if}
-				{#if song.instrumental}<Badge>Instrumental</Badge>{/if}
-			{:else}{dash}{/if}
-		</FactRow>
 	</dl>
 	<dl>
 		{#if draft}

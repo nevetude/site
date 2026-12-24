@@ -71,3 +71,6 @@ uv run python scripts/limit_probe.py --host both
 
 поднять блок кредит онсонвх выше
 мб сделать одну полоску доп жанров вместо 2
+
+
+ошибка song 12263771: Genius request failed: ConnectError('[Errno -3] Temporary failure in name resolution')

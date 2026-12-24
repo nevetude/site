@@ -1,0 +1,59 @@
+{
+  "genius_id": 325707,
+  "name": "Kunteynir",
+  "members": [
+    {
+      "genius_id": 1138683,
+      "name": "Паша Техник",
+      "start": "2002",
+      "end": "2025",
+      "has_left": false,
+      "roles": [
+        "artist",
+        "producer"
+      ]
+    },
+    {
+      "genius_id": 1703494,
+      "name": "Смешной",
+      "start": "2002",
+      "end": "2004",
+      "has_left": false,
+      "roles": [
+        "artist",
+        "producer"
+      ]
+    },
+    {
+      "genius_id": 1542797,
+      "name": "Блёв МС",
+      "start": "2004",
+      "end": "2009",
+      "has_left": false,
+      "roles": [
+        "artist"
+      ]
+    },
+    {
+      "genius_id": 1728937,
+      "name": "Максим Синицын",
+      "start": "2007",
+      "end": "2009",
+      "has_left": false,
+      "roles": [
+        "artist"
+      ]
+    },
+    {
+      "genius_id": 1312671,
+      "name": "MC Кальмар",
+      "start": null,
+      "end": null,
+      "has_left": false,
+      "roles": [
+        "artist"
+      ]
+    }
+  ],
+  "discographies": false
+}

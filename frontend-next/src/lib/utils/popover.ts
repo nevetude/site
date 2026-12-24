@@ -26,7 +26,16 @@ export function openPopover(
 		onclose();
 		anchor.focus();
 	};
-	const scrolled = (event: Event) => outside(event) && onclose();
+	// A scroll event does not say whether something moved: the browser also sends one for a scroll that went nowhere
+	// (a programmatic scroll to where the page already is). Only a scroll that moved the button away breaks the menu.
+	const box = () => {
+		const r = anchor.getBoundingClientRect();
+		return `${r.x}/${r.y}/${r.width}/${r.height}`;
+	};
+	const start = box();
+	const scrolled = (event: Event) => {
+		if (outside(event) && box() !== start) onclose();
+	};
 
 	document.addEventListener('pointerdown', pressed, true);
 	document.addEventListener('keydown', key, true);

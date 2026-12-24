@@ -8,8 +8,8 @@ They are not on `Base.metadata`, so Alembic does not make tables of them."""
 
 from datetime import date, datetime
 
-from sqlalchemy import DateTime
-from sqlalchemy.orm import DeclarativeBase, Mapped
+from sqlalchemy import ARRAY, DateTime, Text
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from music_backend.enums import DatePrecision, SongArtistRole
 from music_backend.models.base import (
@@ -42,13 +42,15 @@ class SongView(ViewBase, IdMixin, Timestamps, GeniusEntity, Named, SongColumns):
 class ArtistMemberView(ViewBase):
     """The members of a group without the removed ones, in the order of the user. `starts_on` and `ends_on` are the
     dates of the time in the group (the date of the release it is tied to, or the date given), NULL when unknown;
-    `has_left` with no `ends_on` is a member who left at an unknown time."""
+    `has_left` with no `ends_on` is a member who left at an unknown time; `roles` is what the user says the member
+    does in the group (`enums.ArtistRole`), empty when nobody said."""
 
     __tablename__ = "artist_member_view"
 
     group_id: Mapped[int] = fk("artist", primary_key=True)
     member_id: Mapped[int] = fk("artist", primary_key=True)
     position: Mapped[int | None]
+    roles: Mapped[list[str]] = mapped_column(ARRAY(Text))
     start_album_id: Mapped[int | None] = fk("album", nullable=True)
     start_song_id: Mapped[int | None] = fk("song", nullable=True)
     end_album_id: Mapped[int | None] = fk("album", nullable=True)

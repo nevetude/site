@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { snapshot } from '$app/navigation';
 	import PanelTop from '@lucide/svelte/icons/panel-top';
+	import { untrack } from 'svelte';
 	import { api, type ArtistSong, type WorkRoleCount } from '#lib/api/client.js';
 	import ListSection from '#lib/components/list-section.svelte';
 	import RoleFilter from '#lib/components/role-filter.svelte';
@@ -31,8 +33,33 @@
 		return data;
 	});
 
+	const snapshotId = untrack(() => `artist:${artistId}:songs`);
+	let lastQuery = '';
+
+	snapshot({
+		id: snapshotId,
+		capture: () => ({
+			sort,
+			order,
+			selected,
+			query: JSON.stringify([artistId, sort, order, selected]),
+			list: list.capture()
+		}),
+		restore: (saved) => {
+			sort = saved.sort;
+			order = saved.order;
+			selected = saved.selected;
+			if (!saved.list.loading) {
+				lastQuery = saved.query;
+				list.restore(saved.list);
+			}
+		}
+	});
+
 	$effect(() => {
-		void [sort, order, selected];
+		const query = JSON.stringify([artistId, sort, order, selected]);
+		if (query === lastQuery) return;
+		lastQuery = query;
 		void list.reload();
 	});
 </script>
@@ -41,7 +68,11 @@
 	<SectionHeader title="Songs" count={list.total}>
 		{#snippet actions()}<SortMenu options={SORTS} bind:sort bind:order />{/snippet}
 	</SectionHeader>
-	<RoleFilter roles={roles.map(({ role, works }) => ({ role, count: works }))} bind:selected />
+	<RoleFilter
+		roles={roles.map(({ role, works }) => ({ role, count: works }))}
+		bind:selected
+		snapshotId={`${snapshotId}:roles`}
+	/>
 
 	<ListSection {list} failed="The songs did not load." empty="No songs">
 		<ul class="overflow-hidden rounded-xl bg-card">

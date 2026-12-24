@@ -136,6 +136,7 @@ class AlbumDetail(AlbumCore):
     ]  # the tags of its songs that are not a genre of the album, the most common first
     credits: list[CreditGroup]
     related: list[RelatedAlbums]
+    appears_on: list[ArtistAlbum]  # other albums with a song of this one, not the related editions
     imports: list[ImportRef]
     history: list[ChangeOut]
 
@@ -196,6 +197,33 @@ async def _related(session: AsyncSession, album_id: int) -> list[RelatedAlbums]:
         )
         for (kind, inverse), ids in sorted(found.items())
     ]
+
+
+async def _appears_on(session: AsyncSession, album_id: int) -> list[ArtistAlbum]:
+    """The other albums that hold a song of this one, without the editions linked by an album relationship
+    (those are the "other versions"). Oldest first, the ones without a date last."""
+    shared = select(AlbumTrackView.song_id).where(AlbumTrackView.album_id == album_id)
+    related_to = select(AlbumRelationship.related_album_id).where(
+        AlbumRelationship.album_id == album_id
+    )
+    related_from = select(AlbumRelationship.album_id).where(
+        AlbumRelationship.related_album_id == album_id
+    )
+    ids = await session.scalars(
+        select(AlbumTrackView.album_id)
+        .where(
+            AlbumTrackView.song_id.in_(shared),
+            AlbumTrackView.album_id != album_id,
+            AlbumTrackView.album_id.not_in(related_to),
+            AlbumTrackView.album_id.not_in(related_from),
+        )
+        .distinct()
+    )
+    cards = await album_cards(session, list(ids))
+    return sorted(
+        cards.values(),
+        key=lambda a: (a.release_date is None, a.release_date or date.min, a.id),
+    )
 
 
 async def _genres(session: AsyncSession, album_id: int) -> list[str]:
@@ -321,6 +349,7 @@ async def get_album(album_id: int, session: SessionDep, _: UserDep) -> AlbumDeta
         tags=await _tags(session, album_id, genres),
         credits=await _credits(session, album_id, album.release_date),
         related=await _related(session, album_id),
+        appears_on=await _appears_on(session, album_id),
         imports=imports,
         history=history,
     )
@@ -415,7 +444,14 @@ async def list_album_tracks(album_id: int, session: SessionDep, _: UserDep) -> l
         song_id=SongArtistView.song_id,
     )
     credited = await session.execute(
-        select(SongArtistView.song_id, SongArtistView.role, Artist.id, credited_name)
+        select(
+            SongArtistView.song_id,
+            SongArtistView.role,
+            Artist.id,
+            credited_name,
+            Artist.genius_url,
+            Artist.import_state,
+        )
         .join(Artist, Artist.id == SongArtistView.artist_id)
         .join(SongView, SongView.id == SongArtistView.song_id)
         .where(SongArtistView.song_id.in_([song.id for _, song in rows]))
@@ -424,9 +460,13 @@ async def list_album_tracks(album_id: int, session: SessionDep, _: UserDep) -> l
     producers = await producers_of(session, [song.id for _, song in rows], album_id)
     primary: dict[int, list[ArtistName]] = {}
     featured: dict[int, list[ArtistName]] = {}
-    for song_id, role, artist_id, name in credited:
+    for song_id, role, artist_id, name, genius_url, import_state in credited:
         target = primary if role is SongArtistRole.PRIMARY else featured
-        target.setdefault(song_id, []).append(ArtistName(id=artist_id, base_name=name))
+        target.setdefault(song_id, []).append(
+            ArtistName(
+                id=artist_id, base_name=name, genius_url=genius_url, import_state=import_state
+            )
+        )
     return [
         AlbumTrackOut(
             id=track.id,

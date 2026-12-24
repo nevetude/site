@@ -4,6 +4,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlparse
 
 import httpx
 
@@ -11,6 +12,8 @@ if TYPE_CHECKING:
     from music_backend.enums import ImportKind
 
 USER_AGENT = "music-research/0.1 (personal project, low volume)"
+# The song pages sit behind Cloudflare, which refuses bare clients; the API does not care.
+BROWSER_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
 RETRY_STATUSES = frozenset({500, 502, 503, 504})
 
 
@@ -137,6 +140,30 @@ class GeniusClient:
                 await asyncio.sleep(self._retry_backoff_s * (attempt + 1))
         raise AssertionError("unreachable")  # pragma: no cover
 
+    async def get_page(self, url: str, record: Recorder | None = None) -> str:
+        """The HTML of a Genius song page: the lyrics are in it and in no API. Paced, retried and logged
+        like the API calls, with a browser User-Agent. Only https://genius.com/… addresses are asked for."""
+        target = urlparse(url)
+        if target.scheme != "https" or not (target.hostname or "").endswith("genius.com"):
+            raise GeniusError(f"not a Genius page address: {url}")
+        for attempt in range(self._retries + 1):
+            try:
+                response = await self._send(
+                    self._http,
+                    url,
+                    None,
+                    record,
+                    attempt + 1,
+                    False,
+                    headers={"User-Agent": BROWSER_USER_AGENT},
+                )
+                return response.text
+            except GeniusError as error:
+                if not error.retryable or attempt == self._retries:
+                    raise
+                await asyncio.sleep(self._retry_backoff_s * (attempt + 1))
+        raise AssertionError("unreachable")  # pragma: no cover
+
     async def _attempt(
         self,
         http: httpx.AsyncClient,
@@ -146,6 +173,20 @@ class GeniusClient:
         attempt: int,
         hold_403: bool,
     ) -> dict[str, Any]:
+        response = await self._send(http, path, params, record, attempt, hold_403)
+        return response.json()["response"]  # type: ignore[no-any-return]
+
+    async def _send(
+        self,
+        http: httpx.AsyncClient,
+        path: str,
+        params: dict[str, Any] | None,
+        record: Recorder | None,
+        attempt: int,
+        hold_403: bool,
+        *,
+        headers: dict[str, str] | None = None,
+    ) -> httpx.Response:
         url = str(http.build_request("GET", path, params=params).url)
         async with self._lock:
             pause = self._min_interval_s - (time.monotonic() - self._last_request_at)
@@ -154,7 +195,7 @@ class GeniusClient:
             self._last_request_at = time.monotonic()
             started = time.perf_counter()
             try:
-                response = await http.get(path, params=params)
+                response = await http.get(path, params=params, headers=headers)
             except httpx.HTTPError as error:
                 log = RequestLog(url, None, self._elapsed_ms(started), None, attempt, repr(error))
                 if record:
@@ -189,7 +230,7 @@ class GeniusClient:
             if held:
                 refused.held = log
             raise refused
-        return response.json()["response"]  # type: ignore[no-any-return]
+        return response
 
     @staticmethod
     def _connection(response: httpx.Response) -> Connection:

@@ -1,4 +1,4 @@
-import type { AlbumVideo, CreditGroup, SongDetail } from '#lib/api/client.js';
+import type { AlbumVideo, ArtistRef, CreditGroup, SongDetail } from '#lib/api/client.js';
 
 const OF = {
 	samples: 'Samples',
@@ -38,3 +38,13 @@ export const songCredits = (song: SongDetail): CreditGroup[] =>
 		from_album: false,
 		artists: artists.map((artist) => ({ artist, tracks: null }))
 	}));
+
+/** The producers of the song, each once: what the head of the card shows beside the artists. */
+export const songProducers = (song: SongDetail): ArtistRef[] => [
+	...new Map(
+		song.credits
+			.filter(({ role }) => role === 'Producer')
+			.flatMap(({ artists }) => artists)
+			.map((artist) => [artist.id, artist])
+	).values()
+];

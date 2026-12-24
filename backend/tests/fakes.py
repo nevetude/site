@@ -1,6 +1,7 @@
 """A stand-in for Genius: payloads with every field the importers read, and a client that serves them."""
 
 import re
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -101,6 +102,8 @@ def related_album(genius_id: int, name: str | None = None) -> dict[str, Any]:
         "id": genius_id,
         "name": name or f"Album {genius_id}",
         "cover_art_url": "https://img/rel.jpg",
+        "cover_art_thumbnail_url": "https://img/rel-thumb.jpg",
+        "url": f"https://genius.com/albums/{genius_id}",
         "updated_at": UPDATED,
     }
 
@@ -205,16 +208,21 @@ class FakeGenius:
         tracks: dict[int, list[dict[str, Any]]] | None = None,
         songs: dict[int, dict[str, Any]] | None = None,
         discographies: dict[int, list[int]] | None = None,  # album ids, newest first
+        songlists: dict[int, list[int]] | None = None,  # song ids of an artist's songs list
         missing: set[str] | None = None,  # paths like "/songs/7"
         closed: set[int]
         | None = None,  # songs that are 403 to anonymous users; a token reads them with fewer fields
         has_token: bool = False,
         page_size: int = 50,
+        pages: dict[str, str] | None = None,  # song page HTML by url; other urls have no lyrics
+        bad_pages: set[str] | None = None,  # urls that answer 403
     ) -> None:
         self.artists, self.albums, self.tracks = artists or {}, albums or {}, tracks or {}
         self.songs, self.discographies = songs or {}, discographies or {}
+        self.songlists = songlists or {}
         self.missing, self.page_size = missing or set(), page_size
         self.closed, self.has_token = closed or set(), has_token
+        self.pages, self.bad_pages = pages or {}, bad_pages or set()
         self.calls: list[str] = []
         self.connection = None
 
@@ -243,6 +251,15 @@ class FakeGenius:
                 "albums": [{"id": i, "name": f"Album {i}"} for i in chunk],
                 "next_page": page + 1 if more else None,
             }
+        if match := re.fullmatch(r"/artists/(\d+)/songs", path):
+            ids = self.songlists.get(int(match[1]), [])
+            page = (params or {}).get("page", 1)
+            chunk = ids[(page - 1) * self.page_size : page * self.page_size]
+            more = page * self.page_size < len(ids)
+            return {
+                "songs": [{"id": i, "title": f"Song {i}"} for i in chunk],
+                "next_page": page + 1 if more else None,
+            }
         if match := re.fullmatch(r"/artists/(\d+)", path):
             return {"artist": self.artists.get(int(match[1])) or artist_payload(int(match[1]))}
         if match := re.fullmatch(r"/albums/(\d+)/tracks", path):
@@ -252,6 +269,12 @@ class FakeGenius:
         if match := re.fullmatch(r"/songs/(\d+)", path):
             return {"song": self.songs.get(int(match[1])) or song_payload(int(match[1]))}
         raise AssertionError(f"unexpected Genius path {path}")
+
+    async def get_page(self, url: str, record: Recorder | None = None) -> str:
+        self.calls.append(f"page {url}")
+        if url in self.bad_pages:
+            raise GeniusError(f"Genius answered 403 for {url}", 403)
+        return self.pages.get(url, "<html><body>nothing here</body></html>")
 
 
 def snapshot(state: Progress) -> dict[str, Any]:
@@ -271,6 +294,7 @@ async def import_all(
     fake: FakeGenius,
     task: Task,
     progress: list[dict[str, Any]] | None = None,
+    lyrics_dir: Path | None = None,
 ) -> list[str]:
     """Run the importer like a job does (without the job); returns the failures of non-root tasks."""
 
@@ -278,4 +302,9 @@ async def import_all(
         if progress is not None:
             progress.append(snapshot(state))
 
-    return await run_tasks(sessionmaker, Context(fake), task, record_progress)  # type: ignore[arg-type]
+    return await run_tasks(
+        sessionmaker,
+        Context(fake, lyrics_dir=lyrics_dir),  # type: ignore[arg-type]
+        task,
+        record_progress,
+    )

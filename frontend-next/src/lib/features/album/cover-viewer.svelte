@@ -91,7 +91,7 @@
 				src={covers[index].url}
 				alt=""
 				referrerpolicy="no-referrer"
-				class="size-full rounded-lg object-cover shadow-2xl"
+				class="size-full rounded-lg bg-black object-contain shadow-2xl"
 			/>
 			{#if index > 0}
 				<button

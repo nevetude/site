@@ -4,6 +4,7 @@ Status: accepted (decisions of the user, 2026-10-23). It is the design of what `
 deleting are not modelled yet".
 
 ## What the user wanted
+
 1. An artist has **main names** that follow each other in time (Snoop Doggy Dogg, Snoop Dogg, Snoop Lion, Snoop Dogg
    again) and **alter egos** that belong to some releases. Every name has **spellings** (Bladee, BLADEE, bladee).
 2. Everywhere a date stands beside an artist's name (an album, a song, a clip, a credit), the name is the one the artist
@@ -13,6 +14,7 @@ deleting are not modelled yet".
 5. A group has a composition with the **time of each member**, and the groups live in files, not in the database.
 
 ## Names (`models/edits.py`, `api/names.py`, `api/nicknames.py`)
+
 - `nickname(artist_id, kind main|alter_ego, name)`, `nickname_spelling`, `nickname_period` (a main name is in force from
   the release `start_album_id` / `start_song_id` on, the first period has no start; a name that came back has two
   periods), `nickname_use` (a name on a release: an alter ego is the name there, in the places its `scope` says; for a main
@@ -34,6 +36,7 @@ deleting are not modelled yet".
   finds an artist of the library by any name or spelling.
 
 ## Edits over Genius: a layer, read through views (`models/views.py`, the migration)
+
 - The import writes only the tables of `catalog.py`. A field set by hand goes to `album_edit`, `artist_edit` or
   `song_edit`: typed nullable columns and `overridden text[]`, the names of the fields that were set (a NULL value is a
   value: a date taken away). Resetting a field to Genius is taking its name out of the list.
@@ -51,14 +54,38 @@ deleting are not modelled yet".
   back to it with no new import, and an import has no rule to know about edits.
 
 ## Group membership with time (`ArtistMemberEdit`, `api/members.py`, `groups.py`, `imports/group_file.py`)
+
 - Each end of the time is a release (the date follows it) or a date (a year is enough: `2012`, `2012-05`, `2012-05-03`);
   no start is unknown, no end is "now", and `has_left` with no end is "left, nobody knows when".
 - `PUT /artists/{id}/members` makes the group what the list says: the order, the time, and who is in it.
-- The file `groups/<genius id>.json` keeps the list and the time of each member (`start`, `end`, `has_left` as years),
-  and `discographies`. Importing a group applies the file to the database when the job ends (`apply_group`), and editing
-  the members on the page writes the file back, so a clean database gets the group again.
+- Each member may have **roles** (`enums.ArtistRole`): Founder, Artist, Producer, Artwork, Design, then the instruments
+  by how much they define the sound of a group (Vocals, Guitar, Bass, Drums, Keyboards, Synthesizer, Percussion, Strings,
+  Brass, Woodwind, Other). Genius has no roles for members: they are the user's and live in `artist_member_edit.roles`
+  (`text[]`, read through `artist_member_view`), each once and in the order of the enum. A member added on the page
+  starts as an Artist. The list of members is shown in the edit mode for a group, a label and a collective even when it
+  is empty, so the first member can be added; an artist of another type shows the members it already has (2026-11-23).
+- The import page shows the roster under the artist that was pressed; pressing an artist only opens the roster and
+  does not start an import. The search field takes half of the row, and the found artist, a still empty button and the
+  type button stand to its right. The members come from the artist API (a second search is not needed) into the same
+  editable table; the **Import** button saves the list through `PUT /artists/{id}/members` and starts the discography.
+  An artist without members gets an empty table. A roster typed as text is pasted into a field without a hint and read
+  into the table through `POST /roster/parse`; the names are matched exactly to artists already in the library, and a
+  name the library does not have is looked up on Genius through `POST /artists/resolve` (the search first, then the
+  alternate names of the first hits: a search hit itself does not carry them, so "ASAP Dom" finds Dominic Lord) and
+  kept as a stub marked **From text** in the table (2026-11-25). A name Genius does not know either is kept by hand
+  (`create` in the same call: an artist without a Genius id) and marked **Not on Genius**, so every name of the text
+  gets its row; a member the table already has is matched to itself and is not marked, and such a hand-made member is
+  kept after an import even though the group file does not have it (2026-11-25). The type button cycles Collective,
+  Group, Label, Person when there are members and Person,
+  Collective, Group, Label when there are none. Pointing at a member shows a card with the picture, the biography and
+  the other names (`features/roster/artist-hover.svelte`, `GET /artists/{id}` read on demand). The parser is
+  `backend/src/music_backend/roster.py`, also read by the script `tools/roster_parser/parse_roster.py`.
+- The file `groups/<genius id>.json` keeps the list and the time of each member (`start`, `end`, `has_left` as years)
+  and the roles (`roles`), and `discographies`. Importing a group applies the file to the database when the job ends
+  (`apply_group`), and editing the members on the page writes the file back, so a clean database gets the group again.
 
 ## The edit mode (API and site)
+
 - `GET /me` says whether to show the pencil; every write needs `require_editor` anyway.
 - Fields: `PATCH /albums|artists|songs/{id}` (only what is in the body; `reset: [...]` puts fields back to Genius; the
   cover is four fields). Lists: `PUT /albums/{id}/tracks`, `/albums|songs/{id}/credits`, `/songs/{id}/artists`,
@@ -72,6 +99,7 @@ deleting are not modelled yet".
   button that puts it back to Genius when saved.
 
 ## Not done, on purpose
+
 - The main artists of an album, the relations between albums or songs, the gallery and the other fields that have no
   data are not edited. Deleting a whole entity is not there.
 - An alter ego that Genius has as a separate artist is imported as one; merging it into the main artist is a later task.

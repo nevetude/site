@@ -11,7 +11,15 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from music_backend.enums import ArtistType, DatePrecision, ImportKind, ImportState, RevisionAction
+from music_backend.enums import (
+    ArtistType,
+    DatePrecision,
+    ImportKind,
+    ImportMode,
+    ImportState,
+    RevisionAction,
+    SongArtistRole,
+)
 from music_backend.models import (
     Album,
     AlbumTrack,
@@ -20,9 +28,12 @@ from music_backend.models import (
     GeniusResponse,
     Revision,
     Song,
+    SongArtist,
 )
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from music_backend.imports.client import GeniusClient, Recorder, RequestLog
 
 
@@ -46,6 +57,11 @@ class Task:
     genius_id: int
     follow: Follow = Follow.ALL
     limit: int | None = None  # discography only: how many of the newest albums
+    # The artist whose discography this album or song belongs to; Base keeps only what that artist owns.
+    owner: int | None = field(default=None, compare=False)
+    mode: ImportMode = field(default=ImportMode.FULL, compare=False)
+    # A saved group's chosen members; none means every member met by this artist.
+    discography_members: frozenset[int] | None = field(default=None, compare=False)
     # Only for people to read (progress, request log): the list that named the task already knows it.
     name: str | None = field(default=None, compare=False)
 
@@ -58,6 +74,8 @@ class Task:
 class Context:
     client: GeniusClient
     record: Recorder | None = None
+    # Where the lyrics of imported songs are written; none leaves the songs without a text file.
+    lyrics_dir: Path | None = None
 
     async def get(
         self,
@@ -95,7 +113,7 @@ class Context:
                 )
             )
 
-        return Context(self.client, tagged)
+        return Context(self.client, tagged, self.lyrics_dir)
 
 
 # A handler saves one entity inside the session it is given and returns the tasks it found.
@@ -228,10 +246,16 @@ async def find_or_insert(
 async def get_or_create_stub(
     session: AsyncSession, model: Any, genius_id: int, **values: Any
 ) -> Any:
-    """An entity known only from a list: id and name, no request of its own."""
-    return await find_or_insert(
+    """An entity known only from a list: id and name, no request of its own. A stub an earlier,
+    poorer list made gets the fields it still lacks; what it already has is left as it is."""
+    row = await find_or_insert(
         session, model, {"genius_id": genius_id}, import_state=ImportState.STUB, **values
     )
+    if row.import_state is ImportState.STUB:
+        for name, value in values.items():
+            if value is not None and getattr(row, name) is None:
+                setattr(row, name, value)
+    return row
 
 
 async def get_or_create_artist_stub(
@@ -244,10 +268,11 @@ async def get_or_create_artist_stub(
         raw["id"],
         name=raw["name"],
         base_name=raw["name"],
-        cover_url=raw["image_url"],
-        genius_url=raw["url"],
-        is_verified=raw["is_verified"],
-        is_meme_verified=raw["is_meme_verified"],
+        # A search hit has less than an artist page; the import fills the rest.
+        cover_url=raw.get("image_url"),
+        genius_url=raw.get("url"),
+        is_verified=raw.get("is_verified"),
+        is_meme_verified=raw.get("is_meme_verified"),
         artist_type=artist_type,  # only known when somebody lists the stub as a group
     )
     # A stub is only known to be a group once somebody lists it as one.
@@ -267,6 +292,8 @@ async def get_or_create_album_stub(
         name=raw["name"],
         base_name=raw["name"],  # split when the album is imported in full
         cover_url=raw["cover_art_url"],
+        cover_thumbnail_url=raw.get("cover_art_thumbnail_url"),
+        genius_url=raw.get("url"),
         genius_updated_at=from_unix(raw["updated_at"]),
         **known,
     )
@@ -286,9 +313,26 @@ async def get_or_create_song_stub(session: AsyncSession, raw: Mapping[str, Any])
         raw["id"],
         name=raw["title"],
         base_name=raw["title"],
+        genius_url=raw.get("url"),
+        cover_url=raw.get("song_art_image_url"),
+        cover_thumbnail_url=raw.get("song_art_image_thumbnail_url"),
         # The songs listed by a closed song (read from the official API) come without it.
         genius_updated_at=from_unix(raw["updated_at"]) if "updated_at" in raw else None,
     )
+    # The artists of a stub song come from the list too, as an album's do; a full song has its own.
+    if stub.import_state is ImportState.STUB:
+        for role, key in (
+            (SongArtistRole.PRIMARY, "primary_artists"),
+            (SongArtistRole.FEATURED, "featured_artists"),
+        ):
+            for position, artist in enumerate(raw.get(key) or [], start=1):
+                artist_stub = await get_or_create_artist_stub(session, artist)
+                await add_if_missing(
+                    session,
+                    SongArtist,
+                    {"song_id": stub.id, "artist_id": artist_stub.id, "role": role},
+                    position=position,
+                )
     return stub
 
 

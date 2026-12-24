@@ -8,6 +8,8 @@ class ImportState(StrEnum):
 
 class ArtistType(StrEnum):
     PERSON = "person"
+    # A union of people: a label, a crew, a band. Chosen by hand (see `collectives.py`) and kept outside the library.
+    COLLECTIVE = "collective"
     GROUP = "group"
     LABEL = "label"
     OTHER = "other"
@@ -16,12 +18,35 @@ class ArtistType(StrEnum):
 class AlbumType(StrEnum):
     ALBUM = "album"
     EP = "ep"
-    SINGLE = "single"
+    # A Genius "single" release: several tracks under one cover. A true single is a song with no album.
+    MULTI_SINGLE = "multi_single"
     COMPILATION = "compilation"
     LIVE = "live"
     MIXTAPE = "mixtape"
     SOUNDTRACK = "soundtrack"
     DJ_MIX = "dj_mix"  # an album of Genius that a real import met (1664955); a text column, so no migration
+    OTHER = "other"
+
+
+class ArtistRole(StrEnum):
+    """What a member does in a group. The order is the order they are shown in: the wider roles first, then the
+    instruments by how much they define the sound of a group."""
+
+    FOUNDER = "founder"
+    ARTIST = "artist"
+    PRODUCER = "producer"
+    ARTWORK = "artwork"
+    DESIGN = "design"
+    VOCALS = "vocals"
+    GUITAR = "guitar"
+    BASS = "bass"
+    DRUMS = "drums"
+    KEYBOARDS = "keyboards"
+    SYNTHESIZER = "synthesizer"
+    PERCUSSION = "percussion"
+    STRINGS = "strings"
+    BRASS = "brass"
+    WOODWIND = "woodwind"
     OTHER = "other"
 
 
@@ -91,6 +116,16 @@ class ImportKind(StrEnum):
     ARTIST = "artist"
     ALBUM = "album"
     SONG = "song"
+    SINGLES = "singles"  # the list of an artist's songs: the ones no album brought are its singles
+
+
+class ImportMode(StrEnum):
+    """How much of an artist to import. `base`: the artist's own albums and singles, without the artists they
+    feature and without stubs; `full`: everything the walk finds, including every downward member's discography
+    when the root is a group."""
+
+    FULL = "full"
+    BASE = "base"
 
 
 class JobStatus(StrEnum):

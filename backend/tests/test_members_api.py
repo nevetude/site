@@ -6,7 +6,8 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from music_backend.enums import DatePrecision, ImportKind
+from music_backend.editing import MemberSpec, replace_members
+from music_backend.enums import ArtistRole, DatePrecision, ImportKind
 from music_backend.groups import Group, GroupMember, merged
 from music_backend.imports.common import Task
 from music_backend.imports.group_file import apply_group
@@ -45,6 +46,7 @@ async def test_the_group_is_as_the_list_says_with_the_time_of_each(
             {  # Cat first: not on Genius, joined with a release, still in
                 "member_id": ids["Cat"],
                 "start": {"album_id": ids["album"]},
+                "roles": ["guitar", "artist", "founder"],
             },
             {  # Bob: 2012 to 2014, by years
                 "member_id": ids["Bob"],
@@ -67,9 +69,13 @@ async def test_the_group_is_as_the_list_says_with_the_time_of_each(
         "2014-01-01",
     )
     assert (ann["starts_on"], ann["ends_on"], ann["has_left"]) == (None, None, True)
+    # the roles are the ones sent, in the order of the enum, and once each
+    assert cat["roles"] == ["founder", "artist", "guitar"]
+    assert (bob["roles"], ann["roles"]) == ([], [])
     # the page of the group has the same, and the page of a member shows the group with his time in it
     page = (await api.get(f"/api/v1/artists/{ids['group']}")).json()
     assert [m["artist"]["base_name"] for m in page["members"]] == ["Cat", "Bob", "Ann"]
+    assert page["members"][0]["roles"] == ["founder", "artist", "guitar"]
     of_bob = (await api.get(f"/api/v1/artists/{ids['Bob']}")).json()
     assert [(g["artist"]["base_name"], g["starts_on"]) for g in of_bob["groups"]] == [
         ("TeamSESH", "2012-01-01")
@@ -168,15 +174,34 @@ async def test_the_file_of_the_group_follows_the_page(
                 "start": {"date": "2012-01-01", "precision": "year"},
                 "end": {"date": "2014-01-01", "precision": "year"},
             },
-            {"member_id": ids["Cat"], "start": {"album_id": ids["album"]}, "has_left": True},
+            {
+                "member_id": ids["Cat"],
+                "start": {"album_id": ids["album"]},
+                "has_left": True,
+                "roles": ["guitar", "producer"],
+            },
         ],
     )
 
     saved = json.loads((tmp_path / "groups" / "1.json").read_text("utf-8"))
     assert saved["name"] == "TeamSESH"
     assert saved["members"] == [
-        {"genius_id": 3, "name": "Bob", "start": "2012", "end": "2014", "has_left": False},
-        {"genius_id": 4, "name": "Cat", "start": "2013-05-01", "end": None, "has_left": True},
+        {
+            "genius_id": 3,
+            "name": "Bob",
+            "start": "2012",
+            "end": "2014",
+            "has_left": False,
+            "roles": [],
+        },
+        {
+            "genius_id": 4,
+            "name": "Cat",
+            "start": "2013-05-01",
+            "end": None,
+            "has_left": True,
+            "roles": ["producer", "guitar"],
+        },
     ]
 
 
@@ -187,13 +212,17 @@ async def test_a_file_puts_the_group_in_the_database_with_the_time_of_each(
     ann, bob, cat = [
         await make_artist(session, n, genius_id=g) for n, g in (("Ann", 2), ("Bob", 3), ("Cat", 4))
     ]
+    hand = await make_artist(session, "Hand")  # no Genius id: a name put by hand
     session.add(ArtistMember(group_id=group.id, member_id=bob.id, position=1))  # Genius lists Bob
     await session.flush()
+    await replace_members(session, group.id, [MemberSpec(hand.id, roles=[ArtistRole.DESIGN])])
     file = Group(
         genius_id=1,
         name="TeamSESH",
         members=[
-            GroupMember(genius_id=2, name="Ann", start="2012", end="2014"),
+            GroupMember(
+                genius_id=2, name="Ann", start="2012", end="2014", roles=[ArtistRole.FOUNDER]
+            ),
             GroupMember(genius_id=4, name="Cat", start="2013-05", has_left=True),
             GroupMember(genius_id=99, name="Not imported"),  # no such artist: left out
         ],
@@ -209,18 +238,28 @@ async def test_a_file_puts_the_group_in_the_database_with_the_time_of_each(
         )
     ).all()
     assert [
-        (r.member_id, r.starts_on, r.starts_precision, r.ends_on, r.has_left) for r in rows
+        (r.member_id, r.starts_on, r.starts_precision, r.ends_on, r.has_left, r.roles) for r in rows
     ] == [
-        (ann.id, date(2012, 1, 1), DatePrecision.YEAR, date(2014, 1, 1), False),
-        (cat.id, date(2013, 5, 1), DatePrecision.MONTH, None, True),
-    ]  # Bob is not in the file: he is hidden
+        (ann.id, date(2012, 1, 1), DatePrecision.YEAR, date(2014, 1, 1), False, ["founder"]),
+        (cat.id, date(2013, 5, 1), DatePrecision.MONTH, None, True, []),
+        (hand.id, None, None, None, False, ["design"]),
+    ]  # Bob is not in the file: he is hidden; the hand-made member stays after the file's
 
 
 def test_the_times_of_a_member_are_kept_when_the_import_form_sends_the_group_again() -> None:
     old = Group(
         genius_id=1,
         name="G",
-        members=[GroupMember(genius_id=2, name="Ann", start="2012", end="2014", has_left=True)],
+        members=[
+            GroupMember(
+                genius_id=2,
+                name="Ann",
+                start="2012",
+                end="2014",
+                has_left=True,
+                roles=[ArtistRole.FOUNDER, ArtistRole.BASS],
+            )
+        ],
     )
     sent = Group(
         genius_id=1,
@@ -230,8 +269,21 @@ def test_the_times_of_a_member_are_kept_when_the_import_form_sends_the_group_aga
 
     kept = merged(old, sent)
 
-    assert [(m.name, m.start, m.end, m.has_left) for m in kept.members] == [
-        ("Ann", "2012", "2014", True),
-        ("New", None, None, False),
+    assert [(m.name, m.start, m.end, m.has_left, m.roles) for m in kept.members] == [
+        ("Ann", "2012", "2014", True, ["founder", "bass"]),
+        ("New", None, None, False, []),
     ]
     assert merged(None, sent) == sent
+
+
+async def test_a_role_that_is_not_known_is_refused(
+    api: AsyncClient, sessionmaker: SessionMaker
+) -> None:
+    ids = await arrange(sessionmaker)
+
+    refused = await api.put(
+        f"/api/v1/artists/{ids['group']}/members",
+        json=[{"member_id": ids["Ann"], "roles": ["wizard"]}],
+    )
+
+    assert refused.status_code == 422

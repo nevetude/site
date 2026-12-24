@@ -29,7 +29,8 @@ const artist = (nicknames: NicknameOut[] = []) =>
 				ends_precision: null,
 				has_left: false,
 				start: null,
-				end: null
+				end: null,
+				roles: ['artist']
 			}
 		]
 	}) as unknown as ArtistDetail;
@@ -99,20 +100,23 @@ describe('ArtistDraft', () => {
 				member_id: 11,
 				start: { date: '2012-01-01', precision: 'year' },
 				end: null,
-				has_left: false
+				has_left: false,
+				roles: ['artist']
 			}
 		]);
 
 		draft.members[0].start = { release: release('song', 4), date: '' };
 		draft.members[0].end = { release: null, date: '2014-06' };
 		draft.members[0].hasLeft = true;
+		draft.members[0].roles = ['guitar', 'founder', 'guitar']; // any order; each once, by priority
 
 		expect(draft.membersIn()).toEqual([
 			{
 				member_id: 11,
 				start: { song_id: 4 },
 				end: { date: '2014-06-01', precision: 'month' },
-				has_left: true
+				has_left: true,
+				roles: ['founder', 'guitar']
 			}
 		]);
 	});

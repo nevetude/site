@@ -39,6 +39,17 @@ export function trackNumbers<
 	);
 }
 
+// An abbreviation and a name of two words are written by hand; any other type is a word with a capital letter.
+const TYPE_NAMES: Record<string, string> = {
+	ep: 'EP',
+	dj_mix: 'DJ mix',
+	multi_single: 'Maxi-Single'
+};
+
+/** "ep" -> "EP", "album" -> "Album". */
+export const albumTypeName = (type: string) =>
+	TYPE_NAMES[type] ?? type[0].toUpperCase() + type.slice(1);
+
 /**
  * The second colour of the cover, toned down so that the text stays readable on it. `dark` is the shade for the
  * smaller cards (the tracklist, the clips): the colour is mixed in the colour of the page and not of a container.
@@ -64,14 +75,27 @@ export const coverHint = (album: Pick<AlbumDetail, 'cover_secondary_color'>, sha
  * The colour of the names of artists and producers: the hue of the cover, light enough to read on the dark page and
  * pale enough to stay a tint (a vivid cover would make the names shout).
  */
-export const artistTint = (album: Pick<AlbumDetail, 'cover_secondary_color'>) =>
-	album.cover_secondary_color
-		? `oklch(from ${album.cover_secondary_color} clamp(0.72, l, 0.88) min(c, 0.12) h)`
-		: undefined;
+const tint = (color: string) =>
+	`oklch(from ${color} clamp(0.72, l, 0.88) min(c, 0.12) h)`;
 
-/** Which of the names are the artists of the album itself: only they get the tint, whatever their role in a track. */
+export const artistTint = (album: Pick<AlbumDetail, 'cover_secondary_color'>) =>
+	album.cover_secondary_color ? tint(album.cover_secondary_color) : undefined;
+
+/** The colour of each main artist: everyone takes the secondary colour of the cover. A missing colour leaves them without a tint. */
+export function artistPalette(
+	album: Pick<AlbumDetail, 'cover_secondary_color'>,
+	count: number
+): (string | undefined)[] {
+	const color = artistTint(album);
+	return Array.from({ length: count }, () => color);
+}
+
+/** The place of each name among the artists of the album (1 is the first): only they get a tint, whatever their role in a track. */
 export const ofAlbum = (list: { id: number }[], artists: { id: number }[]) =>
-	list.map(({ id }) => artists.some((artist) => artist.id === id));
+	list.map(({ id }) => {
+		const place = artists.findIndex((artist) => artist.id === id);
+		return place === -1 ? undefined : place + 1;
+	});
 
 /** Whether the artists of a track are not just the artists of the album: only then are they worth showing. */
 export const differs = (track: { id: number }[], album: { id: number }[]) =>

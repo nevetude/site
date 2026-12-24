@@ -1,10 +1,8 @@
 <script lang="ts">
-	import Star from '@lucide/svelte/icons/star';
 	import { resolve } from '$app/paths';
 	import type { AlbumTrack } from '#lib/api/client.js';
 	import CommaList from '#lib/components/comma-list.svelte';
 	import TrackRow from '#lib/components/track-row.svelte';
-	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { byDisc, differs, ofAlbum, popularity, trackNumbers } from '#lib/utils/albums.js';
 
 	type Props = { tracks: AlbumTrack[]; artists: { id: number }[] };
@@ -13,7 +11,8 @@
 
 	const discs = $derived(byDisc(tracks));
 	const numbers = $derived(trackNumbers(tracks));
-	// The most viewed track gets a filled star instead of its number, the second one an empty star.
+	// The most viewed track gets a dot in the colour of the main artist — the same tint as his names on the page —
+	// instead of its number; the second one a darker grey dot. A cover without a colour leaves the dot grey.
 	const rank = $derived(popularity(tracks));
 
 	const names = (list: { base_name: string }[]) => list.map((a) => a.base_name);
@@ -34,9 +33,11 @@
 				<li>
 					<TrackRow
 						href={resolve('/songs/[id]', { id: String(track.song_id) })}
+						extHref={track.import_state === 'stub' ? track.genius_url : undefined}
 						thumb={track.cover_thumbnail_url}
 						title={track.base_name}
 						variant={track.variant}
+						dim={track.import_state === 'stub'}
 						producers={{
 							names: names(track.producers),
 							tinted: ofAlbum(track.producers, artists)
@@ -48,13 +49,19 @@
 						{#snippet lead()}
 							<span class="text-center text-muted-foreground">
 								{#if place === 1}
-									<span title="The most viewed track" class="inline-flex align-middle">
-										<Star class="size-[8.5px] fill-current" aria-label="The most viewed track" />
-									</span>
+									<span
+										title="The most viewed track"
+										role="img"
+										aria-label="The most viewed track"
+										class="inline-block size-[4px] rounded-full bg-(--artist-color,var(--muted-foreground)) align-middle"
+									></span>
 								{:else if place === 2}
-									<span title="Top 2 by views" class="inline-flex align-middle">
-										<Star class="size-[8.5px]" aria-label="Top 2 by views" />
-									</span>
+									<span
+										title="Top 2 by views"
+										role="img"
+										aria-label="Top 2 by views"
+										class="inline-block size-[4px] rounded-full bg-subtle align-middle"
+									></span>
 								{:else}
 									<span class="text-[10px] tabular-nums">{numbers[track.id]}</span>
 								{/if}
@@ -62,7 +69,9 @@
 						{/snippet}
 						{#snippet inline()}
 							{#if track.featured.length}
-								<span class="min-w-0 shrink-[3] truncate text-xs text-muted-foreground">
+								<span
+									class="min-w-0 shrink-[3] truncate text-[12px] leading-snug text-muted-foreground"
+								>
 									feat. <CommaList
 										items={names(track.featured)}
 										wrap={false}
@@ -70,7 +79,6 @@
 									/>
 								</span>
 							{/if}
-							{#if track.import_state === 'stub'}<Badge>Stub</Badge>{/if}
 						{/snippet}
 						{#snippet sub()}
 							{#if second}

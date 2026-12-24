@@ -108,12 +108,12 @@ async def test_progress_totals_are_known_early_and_never_grow(sessionmaker: Sess
 
     await import_all(sessionmaker, fake, Task(ImportKind.DISCOGRAPHY, 1), progress)
 
-    # the root reads the artist and lists the albums; after that the albums are the units
+    # the root reads the artist and lists the albums; after that the albums and the songs list are the units
     assert progress[0]["total"] is None
     after_listing = progress[1]
-    assert after_listing["units"] == [("album", 0, 2)]
+    assert after_listing["units"] == [("album", 0, 2), ("singles", 0, 1)]
     for step in progress[1:]:
-        assert [(k, t) for k, _, t in step["units"]] == [("album", 2)]
+        assert [(k, t) for k, _, t in step["units"]] == [("album", 2), ("singles", 1)]
     # while album 10 is imported its own items are fixed too, however many artists its songs bring
     inside_first_album = [p for p in progress if p["unit"] == ("album", 10, "Album 10")]
     assert {tuple(p["items"]) for p in inside_first_album if p["items"]} >= {
@@ -122,7 +122,7 @@ async def test_progress_totals_are_known_early_and_never_grow(sessionmaker: Sess
     }
     assert [(k, t) for k, _, t in inside_first_album[-1]["items"]] == [("artist", 1), ("song", 2)]
     last = progress[-1]
-    assert (last["done"], last["total"], last["active"], last["unit"]) == (2, 2, None, None)
+    assert (last["done"], last["total"], last["active"], last["unit"]) == (3, 3, None, None)
 
 
 async def test_a_429_anywhere_stops_the_whole_import(sessionmaker: SessionMaker) -> None:
@@ -238,3 +238,24 @@ async def test_the_root_is_always_read_again(sessionmaker: SessionMaker) -> None
 
     assert "/albums/10" in again.calls
     assert "/songs/500" not in again.calls  # what the root found is in full already
+
+
+async def test_the_songs_list_reads_only_the_songs_no_album_brought(
+    sessionmaker: SessionMaker,
+) -> None:
+    fake = FakeGenius(
+        discographies={1: [10]},
+        tracks={10: [track(500)]},
+        songlists={1: [500, 600, 601]},
+        page_size=2,  # the songs list comes in two pages
+    )
+
+    await import_all(sessionmaker, fake, Task(ImportKind.DISCOGRAPHY, 1))
+
+    assert fake.calls.index("/albums/10") < fake.calls.index("/artists/1/songs")
+    assert fake.calls.count("/songs/500") == 1  # the album read it; the list passes it by
+    assert "/songs/600" in fake.calls  # no album brought them: the singles
+    assert "/songs/601" in fake.calls
+    async with sessionmaker() as db:
+        states = {s.genius_id: s.import_state for s in await db.scalars(select(Song))}
+    assert states == {500: ImportState.FULL, 600: ImportState.FULL, 601: ImportState.FULL}

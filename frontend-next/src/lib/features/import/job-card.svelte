@@ -129,7 +129,9 @@
 				</Button>
 			</div>
 			{#if active || showRecent}
-				<RequestTable rows={[...job.recent_requests].reverse()} subjectId={job.genius_id} />
+				<div class="overflow-x-auto">
+					<RequestTable rows={[...job.recent_requests].reverse()} subjectId={job.genius_id} />
+				</div>
 			{/if}
 		</Card.Footer>
 	{/if}

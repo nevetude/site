@@ -23,8 +23,13 @@ export default defineConfig({
 	// properties of undefined (reading 'call')" until it is loaded again by hand.
 	optimizeDeps: { exclude: ['@lucide/svelte'] },
 	// One address for the site and the API: the dev server forwards /api to the backend. 8081, because the
-	// old site (`frontend/`) still stands on 8080 for comparison.
-	server: { port: 8081, strictPort: true, proxy: { '/api': 'http://localhost:8000' } },
+	// old site (`frontend/`) still stands on 8080 for comparison. `host` lets a phone on the same network open it.
+	server: {
+		host: true,
+		port: 8081,
+		strictPort: true,
+		proxy: { '/api': 'http://localhost:8000' }
+	},
 	preview: { port: 8081, proxy: { '/api': 'http://localhost:8000' } },
 	test: {
 		expect: { requireAssertions: true },

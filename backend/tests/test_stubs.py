@@ -3,9 +3,9 @@
 from sqlalchemy import inspect, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from music_backend.enums import ImportKind, ImportState
+from music_backend.enums import ImportKind, ImportState, SongArtistRole
 from music_backend.imports.common import Follow, Task
-from music_backend.models import Album, AlbumArtist, AlbumTrack, Artist, Song
+from music_backend.models import Album, AlbumArtist, AlbumTrack, Artist, Song, SongArtist
 from music_backend.models.base import GeniusEntity
 from tests.fakes import (
     UPDATED,
@@ -45,7 +45,14 @@ KNOWN_FROM_A_LIST: dict[type[GeniusEntity], set[str]] = {
         "is_released",
         "genius_updated_at",
     },
-    Song: {"name", "base_name", "genius_updated_at"},
+    Song: {
+        "name",
+        "base_name",
+        "genius_url",
+        "cover_url",
+        "cover_thumbnail_url",
+        "genius_updated_at",
+    },
 }
 ALWAYS_SET = {"id", "genius_id", "import_state", "created_at", "updated_at"}
 
@@ -149,3 +156,156 @@ async def test_a_song_tells_the_date_the_cover_and_the_artists_of_its_album_stub
     assert albums[300].cover_thumbnail_url == "https://img/rel-thumb.jpg"
     assert albums[301].is_released is False  # the asterisk of a title that is not out yet
     assert (301, 61, "https://genius.com/artists/61") in artists
+
+
+async def test_a_song_stub_carries_the_link_the_cover_and_the_artists_of_the_list(
+    sessionmaker: SessionMaker,
+) -> None:
+    sampled = {
+        "id": 700,
+        "title": "Sampled",
+        "updated_at": UPDATED,
+        "url": "https://genius.com/songs/700",
+        "song_art_image_url": "https://img/700.jpg",
+        "song_art_image_thumbnail_url": "https://img/700-thumb.jpg",
+        "primary_artists": [person(60)],
+        "featured_artists": [person(5), person(6)],
+    }
+    fake = FakeGenius(
+        songs={
+            500: song_payload(
+                500, song_relationships=[{"relationship_type": "samples", "songs": [sampled]}]
+            )
+        }
+    )
+    await import_all(sessionmaker, fake, Task(ImportKind.SONG, 500, follow=Follow.NONE))
+
+    async with sessionmaker() as db:
+        stub = await db.scalar(select(Song).where(Song.genius_id == 700))
+        assert stub is not None
+        assert (stub.genius_url, stub.cover_url, stub.cover_thumbnail_url) == (
+            "https://genius.com/songs/700",
+            "https://img/700.jpg",
+            "https://img/700-thumb.jpg",
+        )
+        links = (
+            await db.execute(
+                select(Artist.genius_id, SongArtist.role, SongArtist.position)
+                .join(SongArtist, SongArtist.artist_id == Artist.id)
+                .where(SongArtist.song_id == stub.id)
+                .order_by(SongArtist.role, SongArtist.position)
+            )
+        ).all()
+    assert links == [
+        (5, SongArtistRole.FEATURED, 1),
+        (6, SongArtistRole.FEATURED, 2),
+        (60, SongArtistRole.PRIMARY, 1),
+    ]
+
+
+async def test_an_album_stub_of_a_relation_carries_its_link_and_thumbnail(
+    sessionmaker: SessionMaker,
+) -> None:
+    fake = FakeGenius(
+        albums={
+            100: album_payload(
+                100,
+                album_relationships=[
+                    {"relationship_type": "deluxe_edition_of", "albums": [related_album(200)]}
+                ],
+            )
+        }
+    )
+    await import_all(sessionmaker, fake, Task(ImportKind.ALBUM, 100, follow=Follow.NONE))
+
+    async with sessionmaker() as db:
+        stub = await db.scalar(select(Album).where(Album.genius_id == 200))
+    assert stub is not None
+    assert (stub.genius_url, stub.cover_thumbnail_url) == (
+        "https://genius.com/albums/200",
+        "https://img/rel-thumb.jpg",
+    )
+
+
+async def test_a_richer_list_fills_what_a_stub_lacks_but_never_renames_it(
+    sessionmaker: SessionMaker,
+) -> None:
+    poor_song = {"id": 700, "title": "Sampled", "updated_at": UPDATED}
+    poor_album = {
+        "id": 300,
+        "name": "First Name",
+        "cover_art_url": "https://img/rel.jpg",
+        "updated_at": UPDATED,
+    }
+    rich_song = {
+        **poor_song,
+        "title": "Renamed",
+        "url": "https://genius.com/songs/700",
+        "song_art_image_url": "https://img/700.jpg",
+        "song_art_image_thumbnail_url": "https://img/700-thumb.jpg",
+        "primary_artists": [person(60)],
+    }
+    relations = [{"relationship_type": "deluxe_edition_of", "albums": [poor_album]}]
+    fake = FakeGenius(
+        albums={
+            100: album_payload(100, album_relationships=relations),
+            101: album_payload(
+                101,
+                album_relationships=[
+                    {
+                        "relationship_type": "deluxe_edition_of",
+                        "albums": [related_album(300, "Other Name")],
+                    }
+                ],
+            ),
+        },
+        songs={
+            500: song_payload(
+                500, song_relationships=[{"relationship_type": "samples", "songs": [poor_song]}]
+            ),
+            501: song_payload(
+                501,
+                song_relationships=[
+                    {
+                        "relationship_type": "samples",
+                        "songs": [rich_song, {"id": 500, "title": "Wrong", "updated_at": UPDATED}],
+                    }
+                ],
+            ),
+        },
+    )
+    for kind, genius_id in (
+        (ImportKind.ALBUM, 100),
+        (ImportKind.SONG, 500),
+        (ImportKind.ALBUM, 101),
+        (ImportKind.SONG, 501),
+    ):
+        await import_all(sessionmaker, fake, Task(kind, genius_id, follow=Follow.NONE))
+
+    async with sessionmaker() as db:
+        song = await db.scalar(select(Song).where(Song.genius_id == 700))
+        album = await db.scalar(select(Album).where(Album.genius_id == 300))
+        full = await db.scalar(select(Song).where(Song.genius_id == 500))
+        assert song is not None
+        assert album is not None
+        assert full is not None
+        assert (song.name, song.base_name) == ("Sampled", "Sampled")
+        assert (song.genius_url, song.cover_thumbnail_url) == (
+            "https://genius.com/songs/700",
+            "https://img/700-thumb.jpg",
+        )
+        assert (album.name, album.genius_url, album.cover_thumbnail_url) == (
+            "First Name",
+            "https://genius.com/albums/300",
+            "https://img/rel-thumb.jpg",
+        )
+        assert full.name == "Song 500"  # a list never touches an entity imported in full
+        linked = (
+            await db.execute(
+                select(Artist.genius_id)
+                .join(SongArtist, SongArtist.artist_id == Artist.id)
+                .where(SongArtist.song_id == song.id)
+            )
+        ).scalars()
+        artists = linked.all()
+    assert artists == [60]

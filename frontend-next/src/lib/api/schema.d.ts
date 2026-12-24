@@ -170,6 +170,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/artists/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve Artist
+         * @description The artist a name typed in a roster stands for: one of the library already, or one kept as a stub from Genius.
+         *     With `genius_id`, the hit picked from the search is used as it is (no search is made again). With `create`, a
+         *     name Genius does not know either becomes a local artist (no Genius id) and is returned; without it, such a name
+         *     gives None.
+         */
+        post: operations["resolve_artist"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/artists/roles": {
         parameters: {
             query?: never;
@@ -185,6 +208,112 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collectives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Collectives */
+        get: operations["list_collectives"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collectives/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Reorder Collectives */
+        put: operations["reorder_collectives"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collectives/{genius_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Collective
+         * @description For an entry whose artist the library does not have (another one goes out by its type).
+         */
+        delete: operations["remove_collective"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/favorites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Favorites */
+        get: operations["list_favorites"];
+        put?: never;
+        /** Add Favorite */
+        post: operations["add_favorite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/favorites/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Reorder Favorites */
+        put: operations["reorder_favorites"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/favorites/{genius_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Favorite */
+        delete: operations["remove_favorite"];
         options?: never;
         head?: never;
         patch?: never;
@@ -206,6 +335,29 @@ export interface paths {
         head?: never;
         /** Patch Artist */
         patch: operations["patch_artist"];
+        trace?: never;
+    };
+    "/api/v1/artists/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Artist
+         * @description Read the artist page into the library without an import job: the import page shows the roster of an artist
+         *     before the user starts its import, and a click on the search hit is not an import. Only the artist page is read;
+         *     its members are kept as stubs (the walk over members and groups is a job). An artist already read in full is not
+         *     asked again.
+         */
+        post: operations["read_artist"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/artists/{artist_id}/raw": {
@@ -237,7 +389,7 @@ export interface paths {
         };
         /**
          * List Artist Songs
-         * @description Songs the artist is on in any role; with `roles` only those where it has every one of them.
+         * @description Filter by roles, primary artist, or singles (no album or a different date from the primary album).
          */
         get: operations["list_artist_songs"];
         put?: never;
@@ -277,10 +429,31 @@ export interface paths {
         };
         /**
          * List Artist Albums
-         * @description Albums the artist is on in any role (main or credited); `roles` as for the songs. Albums that are
-         *     not out yet are left out unless `include_unreleased` is set.
+         * @description Filter direct and track-level participation by roles, primary membership, and release state.
          */
         get: operations["list_artist_albums"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/artists/{artist_id}/collaborators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Artist Collaborators
+         * @description The artists sharing at least one song with this one, each with its roles on those songs and how many they are.
+         *     A guest here and a host there count alike. `hide_members` drops the artist's own members and the artists of the
+         *     groups it belongs to: the members block or the group itself shows them already.
+         */
+        get: operations["list_artist_collaborators"];
         put?: never;
         post?: never;
         delete?: never;
@@ -560,6 +733,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/roster/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse
+         * @description The members in the text, oldest first. A word that is not a role comes back as unknown.
+         */
+        post: operations["parse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/songs/search": {
         parameters: {
             query?: never;
@@ -627,7 +820,8 @@ export interface paths {
         };
         /**
          * Get Song Lyrics
-         * @description The text of the song from `<lyrics_dir>/<genius id>.txt`, else `demo.txt`; null when there is neither.
+         * @description The text of the song from `<lyrics_dir>/<genius id>.txt`, written at import or put by hand; null when
+         *     there is none: an instrumental, a page without text, a song not imported in full yet.
          */
         get: operations["get_song_lyrics"];
         put?: never;
@@ -873,6 +1067,8 @@ export interface components {
             credits: components["schemas"]["CreditGroup"][];
             /** Related */
             related: components["schemas"]["RelatedAlbums"][];
+            /** Appears On */
+            appears_on: components["schemas"]["ArtistAlbum"][];
             /** Imports */
             imports: components["schemas"]["ImportRef"][];
             /** History */
@@ -968,7 +1164,7 @@ export interface components {
          * AlbumType
          * @enum {string}
          */
-        AlbumType: "album" | "ep" | "single" | "compilation" | "live" | "mixtape" | "soundtrack" | "dj_mix" | "other";
+        AlbumType: "album" | "ep" | "multi_single" | "compilation" | "live" | "mixtape" | "soundtrack" | "dj_mix" | "other";
         /** AlbumVideoOut */
         AlbumVideoOut: {
             /** Song Id */
@@ -1130,6 +1326,10 @@ export interface components {
             song_roles: components["schemas"]["WorkRoleCount"][];
             /** Album Roles */
             album_roles: components["schemas"]["WorkRoleCount"][];
+            /** Appearance Roles */
+            appearance_roles: components["schemas"]["WorkRoleCount"][];
+            /** Collaboration Roles */
+            collaboration_roles: components["schemas"]["CollaboratorRoleCount"][];
             /** Genres */
             genres: components["schemas"]["GenreCount"][];
             /** Series */
@@ -1147,6 +1347,9 @@ export interface components {
             id: number;
             /** Base Name */
             base_name: string;
+            /** Genius Url */
+            genius_url: string | null;
+            import_state: components["schemas"]["ImportState"];
         };
         /**
          * ArtistPatch
@@ -1175,9 +1378,34 @@ export interface components {
             base_name: string;
             /** Cover Url */
             cover_url: string | null;
+            /** Genius Url */
+            genius_url: string | null;
             artist_type: components["schemas"]["ArtistType"] | null;
             import_state: components["schemas"]["ImportState"];
         };
+        /** ArtistResolveIn */
+        ArtistResolveIn: {
+            /** Name */
+            name: string;
+            /**
+             * Create
+             * @default false
+             */
+            create: boolean;
+            /** Genius Id */
+            genius_id?: number | null;
+            /** Image Url */
+            image_url?: string | null;
+            /** Url */
+            url?: string | null;
+        };
+        /**
+         * ArtistRole
+         * @description What a member does in a group. The order is the order they are shown in: the wider roles first, then the
+         *     instruments by how much they define the sound of a group.
+         * @enum {string}
+         */
+        ArtistRole: "founder" | "artist" | "producer" | "artwork" | "design" | "vocals" | "guitar" | "bass" | "drums" | "keyboards" | "synthesizer" | "percussion" | "strings" | "brass" | "woodwind" | "other";
         /** ArtistSearchHit */
         ArtistSearchHit: {
             /** Genius Id */
@@ -1186,6 +1414,10 @@ export interface components {
             name: string;
             /** Image Url */
             image_url: string | null;
+            /** Url */
+            url: string | null;
+            /** Aliases */
+            aliases: string[];
             db_state: components["schemas"]["ImportState"] | null;
             /** Artist Id */
             artist_id: number | null;
@@ -1205,6 +1437,8 @@ export interface components {
             release_date_precision: components["schemas"]["DatePrecision"] | null;
             /** Cover Thumbnail Url */
             cover_thumbnail_url: string | null;
+            /** Explicit */
+            explicit: boolean;
             /** Genius Url */
             genius_url: string | null;
             /** View Count */
@@ -1214,6 +1448,8 @@ export interface components {
             /** Album */
             album: string | null;
             import_state: components["schemas"]["ImportState"];
+            /** Artists */
+            artists: string[];
             /** Roles */
             roles: string[];
             /** Producers */
@@ -1223,7 +1459,7 @@ export interface components {
          * ArtistType
          * @enum {string}
          */
-        ArtistType: "person" | "group" | "label" | "other";
+        ArtistType: "person" | "collective" | "group" | "label" | "other";
         /** ArtistVideo */
         ArtistVideo: {
             /** Song Id */
@@ -1275,6 +1511,34 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** CollaboratorOut */
+        CollaboratorOut: {
+            artist: components["schemas"]["ArtistRef"];
+            /** Roles */
+            roles: string[];
+            /** Songs */
+            songs: number;
+            /** Latest */
+            latest: string | null;
+        };
+        /** CollaboratorRoleCount */
+        CollaboratorRoleCount: {
+            /** Role */
+            role: string;
+            /** Artists */
+            artists: number;
+        };
+        /** CollectiveCard */
+        CollectiveCard: {
+            /** Genius Id */
+            genius_id: number;
+            /** Artist Id */
+            artist_id: number | null;
+            /** Base Name */
+            base_name: string;
+            /** Cover Url */
+            cover_url: string | null;
         };
         /**
          * ConnectionOut
@@ -1388,6 +1652,32 @@ export interface components {
             /** Id */
             id: number;
         };
+        /** FavoriteCard */
+        FavoriteCard: {
+            /** Genius Id */
+            genius_id: number;
+            /** Artist Id */
+            artist_id: number | null;
+            /** Base Name */
+            base_name: string;
+            /** Cover Url */
+            cover_url: string | null;
+            artist_type: components["schemas"]["ArtistType"] | null;
+            kind: components["schemas"]["FavoriteKind"];
+        };
+        /** FavoriteIn */
+        FavoriteIn: {
+            /** Genius Id */
+            genius_id: number;
+        };
+        /** @enum {string} */
+        FavoriteKind: "group" | "label" | "artist";
+        /** FavoriteOrderIn */
+        FavoriteOrderIn: {
+            kind: components["schemas"]["FavoriteKind"];
+            /** Ids */
+            ids: number[];
+        };
         /** GenreCount */
         GenreCount: {
             /** Genre */
@@ -1436,6 +1726,8 @@ export interface components {
              * @default false
              */
             has_left: boolean;
+            /** Roles */
+            roles?: components["schemas"]["ArtistRole"][];
         };
         /** GroupPreview */
         GroupPreview: {
@@ -1462,6 +1754,8 @@ export interface components {
             genius_id: number;
             /** Albums Limit */
             albums_limit?: number | null;
+            /** @default full */
+            mode: components["schemas"]["ImportMode"];
             group?: components["schemas"]["GroupIn"] | null;
         };
         /** ImportJobOut */
@@ -1475,6 +1769,7 @@ export interface components {
             subject_name: string | null;
             /** Albums Limit */
             albums_limit: number | null;
+            mode: components["schemas"]["ImportMode"];
             status: components["schemas"]["JobStatus"];
             /** Progress Done */
             progress_done: number;
@@ -1512,7 +1807,15 @@ export interface components {
          * @description What to import; each value is also the kind of work item the importer processes.
          * @enum {string}
          */
-        ImportKind: "discography" | "artist" | "album" | "song";
+        ImportKind: "discography" | "artist" | "album" | "song" | "singles";
+        /**
+         * ImportMode
+         * @description How much of an artist to import. `base`: the artist's own albums and singles, without the artists they
+         *     feature and without stubs; `full`: everything the walk finds, including every downward member's discography
+         *     when the root is a group.
+         * @enum {string}
+         */
+        ImportMode: "full" | "base";
         /** ImportRef */
         ImportRef: {
             /** Id */
@@ -1611,6 +1914,8 @@ export interface components {
              * @default false
              */
             has_left: boolean;
+            /** Roles */
+            roles?: components["schemas"]["ArtistRole"][];
         };
         /**
          * MemberOut
@@ -1630,6 +1935,8 @@ export interface components {
             has_left: boolean;
             start: components["schemas"]["ReleaseRef"] | null;
             end: components["schemas"]["ReleaseRef"] | null;
+            /** Roles */
+            roles: components["schemas"]["ArtistRole"][];
         };
         /** MonitorOut */
         MonitorOut: {
@@ -1754,6 +2061,17 @@ export interface components {
             /** Offset */
             offset: number;
         };
+        /** Page[CollaboratorOut] */
+        Page_CollaboratorOut_: {
+            /** Items */
+            items: components["schemas"]["CollaboratorOut"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
         /** Page[ImportRequestOut] */
         Page_ImportRequestOut_: {
             /** Items */
@@ -1830,6 +2148,11 @@ export interface components {
             items: components["schemas"]["CountOut"][];
             active: components["schemas"]["TaskOut"] | null;
         };
+        /** ReadArtistIn */
+        ReadArtistIn: {
+            /** Genius Id */
+            genius_id: number;
+        };
         /**
          * RelatedAlbums
          * @description `inverse` false: this album *is* the type of the others ("deluxe edition of"); true: the others
@@ -1885,6 +2208,32 @@ export interface components {
             role: string;
             /** Artists */
             artists: number;
+        };
+        /** RosterIn */
+        RosterIn: {
+            /** Text */
+            text: string;
+        };
+        /** RosterMemberOut */
+        RosterMemberOut: {
+            /** Name */
+            name: string;
+            /** Aliases */
+            aliases: string[];
+            /** Roles */
+            roles: components["schemas"]["ArtistRole"][];
+            /** Unknown Roles */
+            unknown_roles: string[];
+            /** Start */
+            start: string | null;
+            /** End */
+            end: string | null;
+            /** Active */
+            active: boolean | null;
+            /** Has Left */
+            has_left: boolean;
+            /** Years */
+            years: string;
         };
         /** SeriesIn */
         SeriesIn: {
@@ -2432,6 +2781,7 @@ export interface operations {
                 roles?: string[];
                 sort?: "name" | "followers" | "tracks";
                 order?: ("asc" | "desc") | null;
+                q?: string | null;
                 import_state?: components["schemas"]["ImportState"] | null;
                 is_group?: boolean | null;
                 discography_imported?: boolean | null;
@@ -2496,10 +2846,44 @@ export interface operations {
             };
         };
     };
+    resolve_artist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArtistResolveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtistRef"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_artist_roles: {
         parameters: {
             query?: {
                 limit?: number;
+                q?: string | null;
                 import_state?: components["schemas"]["ImportState"] | null;
                 is_group?: boolean | null;
                 discography_imported?: boolean | null;
@@ -2518,6 +2902,197 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RoleCount"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_collectives: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectiveCard"][];
+                };
+            };
+        };
+    };
+    reorder_collectives: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": number[];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_collective: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                genius_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_favorites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FavoriteCard"][];
+                };
+            };
+        };
+    };
+    add_favorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FavoriteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reorder_favorites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FavoriteOrderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_favorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                genius_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -2596,6 +3171,39 @@ export interface operations {
             };
         };
     };
+    read_artist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadArtistIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtistDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_artist_raw: {
         parameters: {
             query?: never;
@@ -2633,6 +3241,8 @@ export interface operations {
         parameters: {
             query?: {
                 roles?: string[];
+                singles?: boolean;
+                primary?: boolean | null;
                 sort?: "name" | "released" | "views";
                 order?: ("asc" | "desc") | null;
                 limit?: number;
@@ -2707,6 +3317,7 @@ export interface operations {
             query?: {
                 roles?: string[];
                 include_unreleased?: boolean;
+                primary?: boolean | null;
                 q?: string | null;
                 sort?: "name" | "released" | "views";
                 order?: ("asc" | "desc") | null;
@@ -2728,6 +3339,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_ArtistAlbum_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_artist_collaborators: {
+        parameters: {
+            query?: {
+                roles?: string[];
+                hide_members?: boolean;
+                sort?: "shared" | "name" | "released";
+                order?: ("asc" | "desc") | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                artist_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_CollaboratorOut_"];
                 };
             };
             /** @description Validation Error */
@@ -3197,6 +3846,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportJobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RosterIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RosterMemberOut"][];
                 };
             };
             /** @description Validation Error */

@@ -1,0 +1,40 @@
+{
+  "skills": {
+    "frontend-design": {
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    },
+    "svelte-components": {
+      "commit": "5fe49891cf19b451c846ed613712c4d9545dd24f",
+      "computedHash": "6823d427a52d2ff49c3c7ea91d24590bdac1d9518d5ed8f363394e288d011a20",
+      "skillPath": "plugins/svelte-skills/skills/svelte-components/SKILL.md",
+      "source": "spences10/svelte-skills-kit",
+      "sourceType": "github"
+    },
+    "svelte-styling": {
+      "commit": "5fe49891cf19b451c846ed613712c4d9545dd24f",
+      "computedHash": "7aa130c64f454b33d7879523986049a51056df29a210e2480483bb9458c51dd4",
+      "skillPath": "plugins/svelte-skills/skills/svelte-styling/SKILL.md",
+      "source": "spences10/svelte-skills-kit",
+      "sourceType": "github"
+    },
+    "variant": {
+      "commit": "f8457b0f6c786ae1342d20ecd85ef8e332d652a2",
+      "computedHash": "eda3526fcacf75d5bfcc588beec7ba5b99e09b5134c1d48c912bb74a502f8d88",
+      "skillPath": "skills/variant/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    },
+    "viewport-audit": {
+      "commit": "f8457b0f6c786ae1342d20ecd85ef8e332d652a2",
+      "computedHash": "1a831b88c03ca334217cd80a4ecae3f821087592b54c5e7ca2f0d8bab4795be5",
+      "skillPath": "skills/viewport-audit/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

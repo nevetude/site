@@ -1,13 +1,13 @@
 import asyncio
 import logging
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
-from music_backend.enums import ImportKind, JobStatus
+from music_backend.enums import ImportKind, ImportMode, JobStatus
 from music_backend.groups import load_group
 from music_backend.imports.common import Context, Follow, Task
 from music_backend.imports.group_file import apply_group
@@ -39,10 +39,12 @@ class ImportManager:
         sessionmaker: async_sessionmaker[AsyncSession],
         client: GeniusClient,
         groups_dir: Path,
+        lyrics_dir: Path,
     ) -> None:
         self._sessionmaker = sessionmaker
         self._client = client
         self._groups_dir = groups_dir
+        self._lyrics_dir = lyrics_dir
         self._tasks: dict[int, asyncio.Task[None]] = {}
         # In memory only: the totals are fixed and cheap to rebuild, and a restart ends the job anyway.
         self.live: dict[int, Progress] = {}
@@ -71,10 +73,15 @@ class ImportManager:
         genius_id: int,
         user_id: int | None,
         albums_limit: int | None = None,
+        mode: ImportMode = ImportMode.FULL,
     ) -> ImportJob:
         """Create a job and start it; if one is already active for this target, return that one."""
         job = ImportJob(
-            kind=kind, genius_id=genius_id, albums_limit=albums_limit, created_by=user_id
+            kind=kind,
+            genius_id=genius_id,
+            albums_limit=albums_limit,
+            mode=mode,
+            created_by=user_id,
         )
         session.add(job)
         try:
@@ -163,7 +170,13 @@ class ImportManager:
     async def _execute(self, job_id: int) -> tuple[int | None, list[str]]:
         async with self._sessionmaker() as session:
             job = await session.get_one(ImportJob, job_id)
-            root = Task(job.kind, job.genius_id, limit=job.albums_limit)
+            root = Task(
+                job.kind,
+                job.genius_id,
+                Follow.ALL,
+                limit=job.albums_limit,
+                mode=job.mode,
+            )
 
         async def record(entry: RequestLog) -> None:
             await self._record(job_id, entry)
@@ -192,14 +205,46 @@ class ImportManager:
             if root.kind in (ImportKind.DISCOGRAPHY, ImportKind.ARTIST)
             else None
         )
-        # With the discographies switched on every member is a discography (the artist and all their albums).
-        kind = ImportKind.DISCOGRAPHY if group and group.discographies else ImportKind.ARTIST
+        if group and root.kind is ImportKind.DISCOGRAPHY:
+            root = replace(
+                root,
+                discography_members=frozenset(member.genius_id for member in group.members),
+            )
+        # Full discographies include every member's discography, also the members a saved list adds by hand.
+        # With the older artist job the file's switch still decides; Base always needs the members' own releases.
+        kind = (
+            ImportKind.DISCOGRAPHY
+            if group
+            and (
+                group.discographies
+                or root.mode is ImportMode.BASE
+                or (root.kind is ImportKind.DISCOGRAPHY and root.mode is ImportMode.FULL)
+            )
+            else ImportKind.ARTIST
+        )
+        member_follow = (
+            Follow.NONE
+            if root.mode is ImportMode.BASE
+            else Follow.MEMBERS | Follow.RELATED
+            if kind is ImportKind.DISCOGRAPHY and root.kind is ImportKind.DISCOGRAPHY
+            else Follow.ALL
+        )
         extra = [
-            Task(kind, member.genius_id, Follow.ALL, name=member.name)
+            Task(
+                kind,
+                member.genius_id,
+                member_follow,
+                mode=root.mode,
+                name=member.name,
+            )
             for member in (group.members if group else [])
         ]
         failures = await run_tasks(
-            self._sessionmaker, Context(self._client, record), root, on_progress, extra=extra
+            self._sessionmaker,
+            Context(self._client, record, self._lyrics_dir),
+            root,
+            on_progress,
+            extra=extra,
         )
         if group:  # the members, and the time of each, as the file has them
             async with self._sessionmaker() as session, session.begin():

@@ -1,14 +1,12 @@
 <script lang="ts">
-	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import ChevronUp from '@lucide/svelte/icons/chevron-up';
 	import GripVertical from '@lucide/svelte/icons/grip-vertical';
 	import X from '@lucide/svelte/icons/x';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import SongPick from '#lib/features/edit/song-pick.svelte';
 	import { moved } from '#lib/utils/list.js';
 
-	// The tracklist as a list to put in order (drag a row, or the arrows), to take tracks out of, and to add songs of the
-	// library to. Nothing is deleted: a track that is taken out is only not shown on this album.
+	// The tracklist as a list to put in order (drag a row), to take tracks out of, and to add songs of the library to.
+	// Nothing is deleted: a track that is taken out is only not shown on this album.
 	export type DraftTrack = {
 		key: number;
 		song_id: number;
@@ -54,24 +52,6 @@
 				{#if track.disc_number && track.disc_number > 1}
 					<span class="text-xs text-subtle">disc {track.disc_number}</span>
 				{/if}
-				<Button
-					variant="ghost"
-					size="icon"
-					aria-label="Move {track.name} up"
-					disabled={i === 0}
-					onclick={() => (tracks = moved(tracks, i, i - 1))}
-				>
-					<ChevronUp />
-				</Button>
-				<Button
-					variant="ghost"
-					size="icon"
-					aria-label="Move {track.name} down"
-					disabled={i === tracks.length - 1}
-					onclick={() => (tracks = moved(tracks, i, i + 1))}
-				>
-					<ChevronDown />
-				</Button>
 				<Button
 					variant="close"
 					size="icon"

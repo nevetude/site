@@ -267,6 +267,30 @@ html.dragging * {
 	user-select: none;
 }
 
+/* The name in an artist chip (the edit mode of a song): the square button that takes the artist out lies at the edge of
+   the chip, as high as it, and the name fades away before it once the pointer is on the chip. `--chip-fade` runs from 0
+   (the whole name) to 1 (faded to the button: only the 10.5px the button covers go, then a gentle 14px fade, so the
+   name stays readable up to the button); a registered property is the only kind that eases. */
+@property --chip-fade {
+	syntax: '<number>';
+	inherits: false;
+	initial-value: 0;
+}
+
+.chip-name {
+	transition: --chip-fade 180ms ease-out;
+	mask-image: linear-gradient(
+		to right,
+		#000 calc(100% - var(--chip-fade) * 24.5px),
+		transparent calc(100% - var(--chip-fade) * 10.5px)
+	);
+}
+
+.group\/chip:hover .chip-name,
+.group\/chip:focus-within .chip-name {
+	--chip-fade: 1;
+}
+
 /* Every link brightens to white when the pointer is on it, smoothly. Outside of any layer, so that it also wins over
    the colour classes of the links. Not for a link that looks like a button (`Button` with `href`): its colours are its
    own. A link that moves something else (the album card) sets its own transition inline. A name with the tint of the

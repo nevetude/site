@@ -1,0 +1,37 @@
+{
+  "genius_id": 1155549,
+  "name": "G*59 Records",
+  "members": [
+    {
+      "genius_id": 229227,
+      "name": "Night Lovell",
+      "start": null,
+      "end": null,
+      "has_left": false,
+      "roles": [
+        "artist"
+      ]
+    },
+    {
+      "genius_id": 660942,
+      "name": "Shakewell",
+      "start": null,
+      "end": null,
+      "has_left": false,
+      "roles": [
+        "artist"
+      ]
+    },
+    {
+      "genius_id": 9660,
+      "name": "Germ",
+      "start": null,
+      "end": null,
+      "has_left": false,
+      "roles": [
+        "artist"
+      ]
+    }
+  ],
+  "discographies": false
+}
