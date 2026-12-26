@@ -257,22 +257,6 @@
       "sort_order": 22
     },
     {
-      "genius_id": 1155549,
-      "name": "G*59 Records",
-      "base_name": "G*59 Records",
-      "disambiguator": null,
-      "artist_type": "collective",
-      "import_state": "full",
-      "description": "G*59 Records is an independent record label formed in 2013 in Louisiana by rappers Ruby Da Cherry and Scrim. After their formation, they quickly signed friend Ramirez but as of July 2025 has left the record label. Along the way, G*59 would sign Germ, Shakewell, Night Lovell and Chetta—all of which are still signed. Since January 2021, G*59 distribute their releases via The Orchard.\n\nThe G stands for Grey — colour obtained by mixing black and white — and represents the skins colour diversity amongst the people involved in the label. They are from the East and South ends of Highway 59, which brought the 59 number into the name.",
-      "real_name": null,
-      "genius_url": "https://genius.com/artists/G59-records",
-      "cover_url": "https://images.genius.com/b84d418f772b9c68db5378a20e35f34d.255x277x61.gif",
-      "is_verified": false,
-      "is_meme_verified": false,
-      "followers_count": 119,
-      "sort_order": 23
-    },
-    {
       "genius_id": 1107925,
       "name": "HAUNTED FAMILY",
       "base_name": "HAUNTED FAMILY",
@@ -303,22 +287,6 @@
       "is_meme_verified": false,
       "followers_count": 10,
       "sort_order": 25
-    },
-    {
-      "genius_id": 2311817,
-      "name": "Opium",
-      "base_name": "Opium",
-      "disambiguator": null,
-      "artist_type": "collective",
-      "import_state": "full",
-      "description": "Opium is an Atlanta-based record label founded and curated in 2019 by American recording artist Playboi Carti and his longtime friend Opm Babi. It operates under the same umbrella as Young Vamp Life.\n\nCurrent talent on the label:\n\nDestroy LonelyHXGKen Carson\n\nAssociated talent:\n\nA$AP NASTApollo RedArt DealerBlackhaineBurberry ErryF1LTHYFritz OwensGab3Gunner StahlJoy DiviznKP BeatzMitch ModesNyree MorrisonOjivoltaOpm BabiSEXISDEATHSheLovesMeechie\n\nFormer talent on the label:\n\nLil UnkyInternational JefeCaporee",
-      "real_name": null,
-      "genius_url": "https://genius.com/artists/Opium",
-      "cover_url": "https://images.genius.com/0d1cca262e710b656ce920471e7400a8.1000x1000x1.png",
-      "is_verified": false,
-      "is_meme_verified": false,
-      "followers_count": 298,
-      "sort_order": 28
     },
     {
       "genius_id": 481522,
@@ -1615,6 +1583,70 @@
       "is_meme_verified": false,
       "followers_count": 0,
       "sort_order": 120
+    },
+    {
+      "genius_id": 1029989,
+      "name": "Children Of The Corn (Memphis)",
+      "base_name": "Children Of The Corn",
+      "disambiguator": "Memphis",
+      "artist_type": "collective",
+      "import_state": "full",
+      "description": "Children Of The Corn, also known as Graveyard Productions was a horrorcore rap group known for their dark lyrics and grimey production.\nMembers include: Lil Grimm (or just Grimm), Red Dog (or Reddog), Mac B, Eli, Lil E (from Playa Posse), Mike Mike, Sweet Talk, Murda One (aka Low-Down and Maliki), Chi Chi, Teflon, Cocomo and Marco The Don.",
+      "real_name": null,
+      "genius_url": "https://genius.com/artists/Children-of-the-corn-memphis",
+      "cover_url": "https://images.genius.com/b519e0b207d37aea399d558390dd476a.600x585x265.gif",
+      "is_verified": false,
+      "is_meme_verified": false,
+      "followers_count": 22,
+      "sort_order": 121
+    },
+    {
+      "genius_id": 572434,
+      "name": "HustleHard Flava",
+      "base_name": "HustleHard Flava",
+      "disambiguator": null,
+      "artist_type": "collective",
+      "import_state": "full",
+      "description": "Рэп-группа, в которой участвуют Big Russian Boss, Young P&H и mc boGomol.\n\nНыне Big Russian Boss ведёт развлекательную передачу Big Russian Boss Show, Пимп где-то пропадает, а mc boGomol сидит в Алькатрасе (пишет биты под никнеймом Makes Van).\n\nДискография\n\n— BDSM (2013) by BRB\n— The Crack EP (2013) by YPH\n— «Слово Божье» (2013) by HHF\n— «Я гений» (2014) by YPH\n— IBWT (2014) by BRB\n— «Дом, который построил крэк» (2014) by YPH\n— I.G.O.R. (2015) by BRB\n— The X EP (2016) by HHF\n— «Хасл Морфея» (2016) by YPH\n— «БУНТ, часть 2» (2016) by BRB\n— Presidential (2017) by BRB\n— «Овраг» (2018) by YPH\n— S.T.A.S. (2018) by HHF",
+      "real_name": null,
+      "genius_url": "https://genius.com/artists/Hustlehard-flava",
+      "cover_url": "https://images.genius.com/60004fda9be1ff1eef3b85de9404f466.567x567x1.jpg",
+      "is_verified": false,
+      "is_meme_verified": false,
+      "followers_count": 7,
+      "sort_order": 122
+    },
+    {
+      "genius_id": 1846956,
+      "name": "Rude World Ent.",
+      "base_name": "Rude World Ent.",
+      "disambiguator": null,
+      "artist_type": "collective",
+      "import_state": "full",
+      "description": "Rude World Entertainment — творческое объединение, созданное в августе 2018.\n\nСостав:\n\nBraceMoney / ChasinCodoneFetti ManeLuiveFendiloodoCartier2kShawtyAlbertMont Bavage",
+      "real_name": null,
+      "genius_url": "https://genius.com/artists/Rude-world-ent",
+      "cover_url": "https://images.genius.com/c8c84d403e6ab2b81bb89214220fc474.1000x1000x1.jpg",
+      "is_verified": false,
+      "is_meme_verified": false,
+      "followers_count": 0,
+      "sort_order": 123
+    },
+    {
+      "genius_id": 4562796,
+      "name": "BakardiVampKlik",
+      "base_name": "BakardiVampKlik",
+      "disambiguator": null,
+      "artist_type": "collective",
+      "import_state": "full",
+      "description": null,
+      "real_name": null,
+      "genius_url": "https://genius.com/artists/Bakardivampklik",
+      "cover_url": "https://assets.genius.com/images/default_cover_image.png",
+      "is_verified": false,
+      "is_meme_verified": false,
+      "followers_count": 0,
+      "sort_order": 124
     }
   ],
   "favorites": [
@@ -1997,6 +2029,223 @@
       "sort_order": 59
     },
     {
+      "genius_id": 4888377,
+      "base_name": "1hopeteam",
+      "cover_url": "https://images.genius.com/3a3d3b833af04ed25d36f9f49126b962.1000x1000x1.jpg",
+      "kind": "group",
+      "sort_order": 60
+    },
+    {
+      "genius_id": 1446367,
+      "base_name": "Black Dresses",
+      "cover_url": "https://images.genius.com/d51b9928b474cb695e541a119ee4dc79.770x770x1.webp",
+      "kind": "group",
+      "sort_order": 61
+    },
+    {
+      "genius_id": 4648070,
+      "base_name": "CRASH BLOSSOMS CLIQUE",
+      "cover_url": "https://images.genius.com/56d552092a7b301b35a8019c4fa4bf00.1000x1000x1.jpg",
+      "kind": "group",
+      "sort_order": 62
+    },
+    {
+      "genius_id": 4436092,
+      "base_name": "DOOR EATER",
+      "cover_url": "https://images.genius.com/9de0e797dd22319f7a0e2bd4e04ec163.399x399x1.webp",
+      "kind": "group",
+      "sort_order": 63
+    },
+    {
+      "genius_id": 3598550,
+      "base_name": "DreamsOnline",
+      "cover_url": "https://images.genius.com/3127515223aba615b0c0291d04dc629f.596x596x1.jpg",
+      "kind": "group",
+      "sort_order": 64
+    },
+    {
+      "genius_id": 4058090,
+      "base_name": "DISGUSTED",
+      "cover_url": "https://images.genius.com/57d042241325f5c83cf2967ca1a0cc74.1000x1000x1.jpg",
+      "kind": "group",
+      "sort_order": 65
+    },
+    {
+      "genius_id": 4329941,
+      "base_name": "#ReThinK",
+      "cover_url": "https://images.genius.com/5bc466c4f8c080e9c5447a38ecd7b7b0.626x626x1.png",
+      "kind": "group",
+      "sort_order": 66
+    },
+    {
+      "genius_id": 2590635,
+      "base_name": "Better Temperatures",
+      "cover_url": "https://images.genius.com/a05b155dabf29a1764406f36e8001d3a.1000x1000x1.png",
+      "kind": "group",
+      "sort_order": 67
+    },
+    {
+      "genius_id": 4978248,
+      "base_name": "#TearYourHeart",
+      "cover_url": "https://images.genius.com/fd860e3e055762815f9f883360840af7.1000x1000x1.jpg",
+      "kind": "group",
+      "sort_order": 68
+    },
+    {
+      "genius_id": 3633195,
+      "base_name": "dollhaven",
+      "cover_url": "https://images.genius.com/e88d50c7bc1c69cb8295b1fa1e6418a5.1000x1000x1.jpg",
+      "kind": "group",
+      "sort_order": 69
+    },
+    {
+      "genius_id": 4804774,
+      "base_name": "iRiDESCENCE",
+      "cover_url": "https://images.genius.com/f226f7094c134adc7620f1bcd069fbea.620x620x1.jpg",
+      "kind": "group",
+      "sort_order": 70
+    },
+    {
+      "genius_id": 4581430,
+      "base_name": "le Citadell",
+      "cover_url": "https://images.genius.com/7935b7a44df4a9005ef0c3ed4a0d1ba1.243x243x1.jpg",
+      "kind": "group",
+      "sort_order": 71
+    },
+    {
+      "genius_id": 5100128,
+      "base_name": "lovesick",
+      "cover_url": "https://images.genius.com/b00cef53f81eccbbcb0327ca66f10ca4.1000x1000x1.jpg",
+      "kind": "group",
+      "sort_order": 72
+    },
+    {
+      "genius_id": 5234817,
+      "base_name": "skinsx",
+      "cover_url": "https://images.genius.com/a8d6472f743eff1f645f651a52d29d01.1000x1000x1.jpg",
+      "kind": "group",
+      "sort_order": 73
+    },
+    {
+      "genius_id": 5100094,
+      "base_name": "sorrymom",
+      "cover_url": "https://images.genius.com/e0148e5e0f5623a481322cc1f2d62691.1000x1000x1.jpg",
+      "kind": "group",
+      "sort_order": 74
+    },
+    {
+      "genius_id": 3373921,
+      "base_name": "LUCKY DOG WAREHOUSE",
+      "cover_url": "https://images.genius.com/2fd1eb200c41c2bc63c1b885b29035a0.400x400x1.jpg",
+      "kind": "group",
+      "sort_order": 75
+    },
+    {
+      "genius_id": 2518630,
+      "base_name": "Merge!",
+      "cover_url": "https://images.genius.com/3c51a36ee239e95b451552823201ad4a.1000x1000x1.jpg",
+      "kind": "group",
+      "sort_order": 76
+    },
+    {
+      "genius_id": 3278614,
+      "base_name": "Music William",
+      "cover_url": "https://images.genius.com/286ac5ff58153a692f5a3d8cea36a0d8.758x758x1.jpg",
+      "kind": "group",
+      "sort_order": 77
+    },
+    {
+      "genius_id": 4782620,
+      "base_name": "Olympians",
+      "cover_url": "https://images.genius.com/2e1871ecb7cdab4eac9d8d5e49c846cc.400x400x1.jpg",
+      "kind": "group",
+      "sort_order": 78
+    },
+    {
+      "genius_id": 3530672,
+      "base_name": "OSX",
+      "cover_url": "https://images.genius.com/fa17fe934afc320c1a46a7891952335f.1000x1000x1.png",
+      "kind": "group",
+      "sort_order": 79
+    },
+    {
+      "genius_id": 4437663,
+      "base_name": "boyliiife",
+      "cover_url": "https://images.genius.com/d4f826d5c1867e0cf7e50b6a77343e68.640x640x1.jpg",
+      "kind": "group",
+      "sort_order": 80
+    },
+    {
+      "genius_id": 4898417,
+      "base_name": "Phage Story",
+      "cover_url": "https://images.genius.com/e0ae768c3e51224a0807d2d339eb5ba1.1000x1000x1.jpg",
+      "kind": "group",
+      "sort_order": 81
+    },
+    {
+      "genius_id": 481522,
+      "base_name": "Pink Noise",
+      "cover_url": "https://images.genius.com/b57f34aeed9e8daf6a138a9996d41251.1000x1000x1.png",
+      "kind": "group",
+      "sort_order": 82
+    },
+    {
+      "genius_id": 5240430,
+      "base_name": "sentfromlimbo",
+      "cover_url": "https://images.genius.com/fc617ad45837130b59b389b5981944c8.500x500x1.jpg",
+      "kind": "group",
+      "sort_order": 83
+    },
+    {
+      "genius_id": 1884722,
+      "base_name": "six impala",
+      "cover_url": "https://images.genius.com/f8304f59063f73cae2065f194499181c.1000x1000x1.png",
+      "kind": "group",
+      "sort_order": 84
+    },
+    {
+      "genius_id": 2240422,
+      "base_name": "slowsilver03",
+      "cover_url": "https://images.genius.com/ab16703ede6fda44babf622a096075ce.499x499x1.jpg",
+      "kind": "group",
+      "sort_order": 85
+    },
+    {
+      "genius_id": 1863702,
+      "base_name": "Spider Gang",
+      "cover_url": "https://images.genius.com/a734f00b005b122dda83731122b6edae.500x500x1.jpg",
+      "kind": "group",
+      "sort_order": 86
+    },
+    {
+      "genius_id": 4306593,
+      "base_name": "TeethTeam™",
+      "cover_url": "https://images.genius.com/fc4212d1fb51a1051da7c85b57dc503d.320x320x1.png",
+      "kind": "group",
+      "sort_order": 87
+    },
+    {
+      "genius_id": 5132745,
+      "base_name": "Tevon Richards",
+      "cover_url": "https://assets.genius.com/images/default_cover_image.png",
+      "kind": "group",
+      "sort_order": 88
+    },
+    {
+      "genius_id": 4586800,
+      "base_name": "tweakMoney",
+      "cover_url": "https://images.genius.com/0be671f6c18dd9eec960a6489c1a395a.1000x1000x1.jpg",
+      "kind": "group",
+      "sort_order": 89
+    },
+    {
+      "genius_id": 2311817,
+      "base_name": "Opium",
+      "cover_url": "https://images.genius.com/0d1cca262e710b656ce920471e7400a8.1000x1000x1.png",
+      "kind": "label",
+      "sort_order": 1
+    },
+    {
       "genius_id": 1480576,
       "base_name": "Fast Food Music",
       "cover_url": "https://images.genius.com/1475a23d4a752536b8aeefbb6fbda7c6.1000x1000x1.png",
@@ -2058,13 +2307,6 @@
       "cover_url": "https://images.genius.com/ff7866dbab773152c984585f6350b1c5.500x500x1.jpg",
       "kind": "artist",
       "sort_order": 9
-    },
-    {
-      "genius_id": 1822853,
-      "base_name": "Sematary",
-      "cover_url": "https://images.genius.com/06e6efce04c0a783fae98f209ce1b36c.1000x1000x1.jpg",
-      "kind": "artist",
-      "sort_order": 10
     },
     {
       "genius_id": 4030334,
@@ -2681,6 +2923,34 @@
       "cover_url": "https://images.genius.com/a93f4b9f753bfd467469f113fd7c708e.600x600x1.jpg",
       "kind": "artist",
       "sort_order": 98
+    },
+    {
+      "genius_id": 1714444,
+      "base_name": "CRUEL WORLD",
+      "cover_url": "https://images.genius.com/1e8acb02390ae6464b86736bc3267bc3.288x288x1.jpg",
+      "kind": "artist",
+      "sort_order": 99
+    },
+    {
+      "genius_id": 1460862,
+      "base_name": "prblm",
+      "cover_url": "https://images.genius.com/fb0fb207e819748f54f6b394562b423f.977x1000x1.jpg",
+      "kind": "artist",
+      "sort_order": 100
+    },
+    {
+      "genius_id": 4562796,
+      "base_name": "BakardiVampKlik",
+      "cover_url": "https://assets.genius.com/images/default_cover_image.png",
+      "kind": "artist",
+      "sort_order": 101
+    },
+    {
+      "genius_id": 1846956,
+      "base_name": "Rude World Ent.",
+      "cover_url": "https://images.genius.com/c8c84d403e6ab2b81bb89214220fc474.1000x1000x1.jpg",
+      "kind": "artist",
+      "sort_order": 102
     }
   ]
 }
